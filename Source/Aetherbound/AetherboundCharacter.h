@@ -39,3 +39,12 @@ protected:
 private:
 	bool bIsSprinting = false;
 };
+#include "Components/InventoryComponent.h"
+#include "Components/PartyComponent.h"
+
+// Inside class:
+UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+UInventoryComponent* InventoryComp;
+
+UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+UPartyComponent* PartyComp;
