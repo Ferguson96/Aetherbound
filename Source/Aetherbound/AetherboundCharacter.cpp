@@ -110,3 +110,5 @@ void AAetherboundCharacter::AttemptCapture()
 		}
 	}
 }
+InventoryComp = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComp"));
+PartyComp = CreateDefaultSubobject<UPartyComponent>(TEXT("PartyComp"));
