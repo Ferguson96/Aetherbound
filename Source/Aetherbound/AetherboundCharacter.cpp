@@ -71,10 +71,19 @@ void AAetherboundCharacter::StopSprint()
 
 void AAetherboundCharacter::AttemptCapture()
 {
-	if (!SurvivalComp || !SurvivalComp->HasEnoughStamina(15.f))
+	if (bSuccess)
+{
+	SurvivalComp->AddStamina(-15.f);
+
+	AAetherkinBase* Captured = Cast<AAetherkinBase>(Hit.GetActor());
+	if (Captured && PartyComp)
 	{
-		return;
+		PartyComp->AddAetherkin(Captured);
+		// Optional: hide or disable the world actor
+		Captured->SetActorHiddenInGame(true);
+		Captured->SetActorEnableCollision(false);
 	}
+}
 
 	FVector Start = GetActorLocation() + FVector(0, 0, 50.f);
 	FVector End = Start + (GetActorForwardVector() * CaptureRange);
