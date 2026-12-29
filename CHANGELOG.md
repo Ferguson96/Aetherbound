@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-29 — Raids, base upkeep and Aetherkin growth
+
+Checked against mock Unreal headers only. **Not yet compiled or played in Unreal.**
+
+### Added
+- **Raids:** frenzied Aetherkin attack once the base has 8 structures, about every 12 minutes. Companions defend. Can be turned off in Project Settings > Game > Aetherbound.
+- **Base upkeep:** repair (T), storage chest, gate, and a bedroll that sets the respawn point.
+- **Growth:** companions level up to 30 and evolve twice (Greater, Elder).
+- **Temperaments:** Shadow attacks on sight, Air and Light run when hurt, the rest fight back.
+- **Player resonance:** companions near you strengthen you as well as your base.
+- Twilight ward, Resonance skill effect, and `AbRaid`, `AbGrow`, `AbBond` commands.
+
+### Changed
+- Weakened Aetherkin recover after 45 seconds if they aren't captured.
+- Companions told to stay guard their spot and return to it after a fight.
+- The nav mesh updates while playing, so Aetherkin path around new structures.
+
 ## 2026-12-29 — Core gameplay systems
 
 Checked with a C++ compiler against mock Unreal headers only. **Not yet compiled or played in Unreal.**

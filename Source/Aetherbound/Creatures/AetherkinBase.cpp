@@ -11,6 +11,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 
 AAetherkinBase::AAetherkinBase()
 {
@@ -49,18 +50,17 @@ void AAetherkinBase::BeginPlay()
 	{
 		PlaceholderVisuals::Apply(PlaceholderMesh, EPlaceholderShape::Sphere, FVector(90.f), AetherAffinity::GetColor(Affinity));
 	}
+	ApplyStageVisuals();
 }
 
 int32 AAetherkinBase::GetBondLevel() const
 {
-	FStoredAetherkin Data;
-	Data.BondXP = BondXP;
-	return Data.GetBondLevel();
+	return FStoredAetherkin::BondLevelFromXP(BondXP);
 }
 
 FString AAetherkinBase::GetAetherkinName() const
 {
-	return Nickname.IsEmpty() ? FString::Printf(TEXT("%s Aetherkin"), *AetherAffinity::ToString(Affinity)) : Nickname;
+	return AetherAffinity::MakeName(Nickname, Affinity, EvolutionStage);
 }
 
 void AAetherkinBase::InitWildLevel(int32 NewLevel)
@@ -73,12 +73,102 @@ void AAetherkinBase::InitWildLevel(int32 NewLevel)
 	AttackDamage *= Scale;
 }
 
+EAetherkinTemperament AAetherkinBase::GetTemperament() const
+{
+	if (Temperament != EAetherkinTemperament::FromAffinity)
+	{
+		return Temperament;
+	}
+	switch (Affinity)
+	{
+	case EAetherAffinity::Shadow:	return EAetherkinTemperament::Aggressive;
+	case EAetherAffinity::Air:
+	case EAetherAffinity::Light:	return EAetherkinTemperament::Skittish;
+	default:						return EAetherkinTemperament::Calm;
+	}
+}
+
+void AAetherkinBase::AddGrowthXP(float Amount)
+{
+	if (CurrentState != EAetherkinState::Active || bDefeated || Amount <= 0.f)
+	{
+		return;
+	}
+
+	GrowthXP += Amount;
+	bool bLevelled = false;
+	while (Stats.Level < MaxLevel && GrowthXP >= 40.f * Stats.Level)
+	{
+		GrowthXP -= 40.f * Stats.Level;
+
+		// Same curve as wild levels (12% of level 1 per level), applied as a ratio so evolution bonuses are kept.
+		const float Ratio = (1.f + 0.12f * Stats.Level) / (1.f + 0.12f * (Stats.Level - 1));
+		++Stats.Level;
+		Stats.MaxHealth *= Ratio;
+		Stats.CurrentHealth *= Ratio;
+		AttackDamage *= Ratio;
+		bLevelled = true;
+	}
+
+	if (bLevelled)
+	{
+		if (AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(GetOwner()))
+		{
+			Player->ShowMessage(FString::Printf(TEXT("%s reached level %d!"), *GetAetherkinName(), Stats.Level), AetherAffinity::GetColor(Affinity));
+		}
+	}
+	TryEvolve();
+}
+
+void AAetherkinBase::TryEvolve()
+{
+	const bool bReady = (EvolutionStage == 0 && Stats.Level >= 8 && GetBondLevel() >= 3)
+		|| (EvolutionStage == 1 && Stats.Level >= 18 && GetBondLevel() >= 6);
+	if (!bReady)
+	{
+		return;
+	}
+
+	const FString OldName = GetAetherkinName();
+	++EvolutionStage;
+	Stats.MaxHealth *= 1.4f;
+	Stats.CurrentHealth = Stats.MaxHealth;
+	AttackDamage *= 1.4f;
+	ApplyStageVisuals();
+	OnHealthChanged.Broadcast(Stats.CurrentHealth, Stats.MaxHealth);
+
+	if (AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(GetOwner()))
+	{
+		Player->ShowMessage(FString::Printf(TEXT("%s evolved into %s!"), *OldName, *GetAetherkinName()), FLinearColor(1.f, 0.8f, 0.2f));
+	}
+}
+
+void AAetherkinBase::ApplyStageVisuals()
+{
+	if (EvolutionStage > 0)
+	{
+		SetActorScale3D(FVector(1.f + 0.3f * EvolutionStage));
+	}
+}
+
+void AAetherkinBase::RecoverFromWeakened()
+{
+	if (CurrentState == EAetherkinState::Weakened && !bDefeated)
+	{
+		bFrenzied = false; // A recovered raider has calmed down.
+		SetHealth(FMath::Max(Stats.CurrentHealth, Stats.MaxHealth * 0.5f));
+		IAetherkinInterface::Execute_SetState(this, EAetherkinState::Wild);
+	}
+}
+
 FStoredAetherkin AAetherkinBase::MakeStoredData() const
 {
 	FStoredAetherkin Data;
 	Data.Id = StoredId.IsValid() ? StoredId : FGuid::NewGuid();
 	Data.SpeciesClass = GetClass();
-	Data.Nickname = GetAetherkinName();
+	Data.Nickname = Nickname;
+	Data.GrowthXP = GrowthXP;
+	Data.EvolutionStage = EvolutionStage;
 	Data.Affinity = Affinity;
 	Data.Stats = Stats;
 	Data.AttackDamage = AttackDamage;
@@ -90,6 +180,8 @@ void AAetherkinBase::InitFromStoredData(const FStoredAetherkin& Data)
 {
 	StoredId = Data.Id;
 	Nickname = Data.Nickname;
+	GrowthXP = Data.GrowthXP;
+	EvolutionStage = Data.EvolutionStage;
 	Affinity = Data.Affinity;
 	Stats = Data.Stats;
 	AttackDamage = Data.AttackDamage;
@@ -167,6 +259,14 @@ void AAetherkinBase::SetState_Implementation(EAetherkinState NewState)
 	const EAetherkinState OldState = CurrentState;
 	CurrentState = NewState;
 	ApplyMovementForState();
+	if (NewState == EAetherkinState::Weakened)
+	{
+		GetWorldTimerManager().SetTimer(RecoverTimer, this, &AAetherkinBase::RecoverFromWeakened, FMath::Max(RecoverTime, 1.f), false);
+	}
+	else
+	{
+		GetWorldTimerManager().ClearTimer(RecoverTimer);
+	}
 
 	UE_LOG(LogAetherbound, Verbose, TEXT("%s state %s -> %s"), *GetName(),
 		*UEnum::GetValueAsString(OldState), *UEnum::GetValueAsString(NewState));

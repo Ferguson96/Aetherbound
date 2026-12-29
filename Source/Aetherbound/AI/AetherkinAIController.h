@@ -9,7 +9,7 @@ class AAetherkinBase;
 
 /**
  * Aetherkin behaviour, re-evaluated every ThinkInterval:
- *  - Wild: wander around home; fight back when hurt, give up beyond LeashDistance.
+ *  - Wild: wander around home; when hurt fight back or run, depending on temperament; give up beyond LeashDistance.
  *  - Frenzied (raids): go for the player or companions when close, otherwise the nearest structure.
  *  - Weakened: stop.
  *  - Active (summoned): attack the commanded target, otherwise follow the owner, or guard a spot if told to stay. Attack raiders on sight.
@@ -45,6 +45,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI", meta = (ClampMin = "0.05"))
 	float ThinkInterval = 0.25f;
 
+	/** Aggressive Aetherkin attack a player within this distance. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI")
+	float AggroRadius = 700.f;
+
 	/** Give up a fight this far from home (wild) or from the owner (companion). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI")
 	float LeashDistance = 2500.f;
@@ -65,11 +69,17 @@ private:
 	void ThinkCombat(AAetherkinBase& Aetherkin);
 	void ThinkFollow(AAetherkinBase& Aetherkin);
 	void ThinkPatrol();
+	void ThinkFlee(const AAetherkinBase& Aetherkin);
+	/** The player, if this Aetherkin is Aggressive and they came too close. */
+	AActor* FindIntruder(const AAetherkinBase& Aetherkin) const;
 	AActor* FindRaidTarget(const AAetherkinBase& Aetherkin) const;
 	AActor* FindRaiderToFight(const AAetherkinBase& Aetherkin) const;
 	bool IsValidCombatTarget(const AAetherkinBase& Aetherkin) const;
 	void MoveTowards(AActor* Goal, float AcceptanceRadius);
 
+	/** Skittish Aetherkin run from this until FleeUntil. */
+	TWeakObjectPtr<AActor> FleeFrom;
+	float FleeUntil = 0.f;
 	TWeakObjectPtr<AActor> CombatTarget;
 	FVector HomeLocation = FVector::ZeroVector;
 	float NextPatrolTime = 0.f;

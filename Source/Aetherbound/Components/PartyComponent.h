@@ -55,6 +55,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Party")
 	bool IsFull() const { return Party.Num() >= MaxPartySize; }
 
+	/** Shares combat experience with every summoned companion. */
+	void GrantGrowthXP(float Amount);
+
 	/** Orders every following companion to attack Target. */
 	void CommandAttack(AActor* Target);
 

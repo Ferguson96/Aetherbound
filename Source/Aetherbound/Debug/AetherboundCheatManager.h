@@ -34,6 +34,14 @@ public:
 	UFUNCTION(Exec)
 	void AbGiveItem(FName ItemID, int32 Quantity);
 
+	/** Give experience to every summoned companion. */
+	UFUNCTION(Exec)
+	void AbGrow(float Amount);
+
+	/** Raise the bond of every summoned companion (100 per bond level). */
+	UFUNCTION(Exec)
+	void AbBond(float Amount);
+
 	/** Start a raid on whatever has been built. */
 	UFUNCTION(Exec)
 	void AbRaid();

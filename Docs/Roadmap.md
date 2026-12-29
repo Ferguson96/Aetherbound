@@ -7,15 +7,14 @@
 2. **Playtest** with the checklist in [Setup.md](Setup.md), then balance.
 
 ## Written
-Combat · items · gathering · skills · capture and companions · Living Resonance · crafting stations · base building · farming · quests · save/load · HUD
+Combat · items · gathering · skills · capture and companions · Living Resonance · crafting stations · base building · raids · Aetherkin levels and evolution · temperaments · farming · quests · save/load · HUD
 
 ## Next
-3. Threats to the base (raids, hostile Aetherkin), so walls and Earth resonance matter
-4. Aetherkin levelling and evolution
-5. Smarter wild AI: flee when Weakened, behaviour per affinity
-6. More resonance: tools and weapons, hydroponics, more hybrids
-7. Real UI in UMG with gamepad support
-8. More content through DataTables: items, recipes, quests, species
+3. Real UI in UMG with gamepad support
+4. More content through DataTables: items, recipes, quests, species
+5. More resonance: tools and weapons, hydroponics, more hybrids
+6. Aetherkin special abilities per affinity
+7. Day and night, weather, and how they affect each affinity
 
 ## Needs the editor (you)
 - Models, animations, effects, sound, and a real map

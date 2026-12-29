@@ -11,6 +11,6 @@ Total XP for level L = `40(L-1)^2 + 60(L-1)`, up to level 50.
 | Building | Earth | Placing structures |
 | Combat | Shadow | Damage and defeats |
 | Taming | Light | Capture attempts |
-| Resonance | Light | Resonance recipes and quests |
+| Resonance | Light | Crafting with resonance, quests |
 
-Levels gate resources, recipes and buildings. Combat adds 4% damage per level, Taming adds capture power, and gathering skills give 20% more for every 5 levels above what a node needs. The Resonance level has no effect yet.
+Levels gate resources, recipes and buildings. Combat adds 4% damage per level, Taming adds capture power, and gathering skills give 20% more for every 5 levels above what a node needs. Resonance adds 2% resonance strength per level.

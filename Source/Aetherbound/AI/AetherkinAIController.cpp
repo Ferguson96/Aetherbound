@@ -44,6 +44,12 @@ void AAetherkinAIController::SetCombatTarget(AActor* NewTarget)
 	}
 
 	StopMovement();
+	if (Aetherkin->CurrentState == EAetherkinState::Wild && !Aetherkin->bFrenzied && Aetherkin->GetTemperament() == EAetherkinTemperament::Skittish)
+	{
+		FleeFrom = NewTarget;
+		FleeUntil = GetWorld()->GetTimeSeconds() + 3.f;
+		return;
+	}
 	CombatTarget = NewTarget;
 }
 
@@ -66,6 +72,17 @@ void AAetherkinAIController::Think()
 		return;
 	}
 
+	if (FleeFrom.IsValid())
+	{
+		if (Aetherkin->CurrentState == EAetherkinState::Wild && GetWorld()->GetTimeSeconds() < FleeUntil)
+		{
+			ThinkFlee(*Aetherkin);
+			return;
+		}
+		FleeFrom.Reset();
+		StopMovement();
+	}
+
 	if (CombatTarget.IsValid())
 	{
 		if (IsValidCombatTarget(*Aetherkin))
@@ -79,7 +96,7 @@ void AAetherkinAIController::Think()
 
 	// Nothing to fight: look for trouble if that's the job.
 	if (AActor* NewTarget = Aetherkin->bFrenzied ? FindRaidTarget(*Aetherkin)
-		: Aetherkin->CurrentState == EAetherkinState::Active ? FindRaiderToFight(*Aetherkin) : nullptr)
+		: Aetherkin->CurrentState == EAetherkinState::Active ? FindRaiderToFight(*Aetherkin) : FindIntruder(*Aetherkin))
 	{
 		SetCombatTarget(NewTarget);
 		return;
@@ -92,6 +109,25 @@ void AAetherkinAIController::Think()
 	else
 	{
 		ThinkPatrol();
+	}
+}
+
+AActor* AAetherkinAIController::FindIntruder(const AAetherkinBase& Aetherkin) const
+{
+	if (Aetherkin.GetTemperament() != EAetherkinTemperament::Aggressive || FVector::Dist(Aetherkin.GetActorLocation(), HomeLocation) > PatrolRadius + 200.0)
+	{
+		return nullptr; // Go home first after chasing someone off.
+	}
+	AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	return Player && !Player->SurvivalComp->IsDead() && Player->GetDistanceTo(&Aetherkin) <= AggroRadius ? Player : nullptr;
+}
+
+void AAetherkinAIController::ThinkFlee(const AAetherkinBase& Aetherkin)
+{
+	if (GetMoveStatus() == EPathFollowingStatus::Idle)
+	{
+		const FVector Away = (Aetherkin.GetActorLocation() - FleeFrom->GetActorLocation()).GetSafeNormal2D();
+		MoveToLocation(Aetherkin.GetActorLocation() + Away * 900.f, 50.f, true, false, false);
 	}
 }
 

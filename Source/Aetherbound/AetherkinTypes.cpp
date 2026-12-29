@@ -1,5 +1,10 @@
 #include "AetherkinTypes.h"
 
+FString FStoredAetherkin::GetFullName() const
+{
+	return AetherAffinity::MakeName(Nickname, Affinity, EvolutionStage);
+}
+
 namespace AetherAffinity
 {
 	static bool Beats(EAetherAffinity A, EAetherAffinity B)
@@ -49,6 +54,13 @@ namespace AetherAffinity
 		case EAetherAffinity::Light:	return FLinearColor(1.f, 0.9f, 0.4f);
 		default:						return FLinearColor(0.5f, 0.5f, 0.5f);
 		}
+	}
+
+	FString MakeName(const FString& Nickname, EAetherAffinity Affinity, int32 EvolutionStage)
+	{
+		const TCHAR* Prefix = EvolutionStage >= 2 ? TEXT("Elder ") : EvolutionStage == 1 ? TEXT("Greater ") : TEXT("");
+		const FString BaseName = Nickname.IsEmpty() ? FString::Printf(TEXT("%s Aetherkin"), *ToString(Affinity)) : Nickname;
+		return FString::Printf(TEXT("%s%s"), Prefix, *BaseName);
 	}
 
 	FString ToString(EAetherAffinity Affinity)

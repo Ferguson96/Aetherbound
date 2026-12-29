@@ -1,7 +1,10 @@
 #include "Components/ResonanceComponent.h"
+#include "AetherboundCharacter.h"
+#include "Components/SkillComponent.h"
 #include "Creatures/AetherkinBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 
 UResonanceComponent::UResonanceComponent()
@@ -36,6 +39,10 @@ void UResonanceComponent::UpdateResonance()
 		return;
 	}
 
+	// Each Resonance level makes every bond resonate 2% stronger.
+	const AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	const float SkillFactor = Player ? 1.f + 0.02f * (Player->SkillComp->GetLevel(ESkillType::Resonance) - 1) : 1.f;
+
 	TMap<EAetherAffinity, float> NewStrengths;
 	for (TActorIterator<AAetherkinBase> It(GetWorld()); It; ++It)
 	{
@@ -45,7 +52,7 @@ void UResonanceComponent::UpdateResonance()
 		{
 			continue;
 		}
-		NewStrengths.FindOrAdd(Aetherkin->Affinity) += 1.f + 0.1f * (Aetherkin->GetBondLevel() - 1);
+		NewStrengths.FindOrAdd(Aetherkin->Affinity) += SkillFactor * (1.f + 0.1f * (Aetherkin->GetBondLevel() - 1) + 0.25f * Aetherkin->EvolutionStage);
 	}
 
 	TArray<EAetherAffinity> Present;

@@ -128,6 +128,17 @@ int32 UPartyComponent::CountSummoned(EAetherAffinity Affinity) const
 	return Count;
 }
 
+void UPartyComponent::GrantGrowthXP(float Amount)
+{
+	for (int32 i = 0; i < Party.Num(); ++i)
+	{
+		if (AAetherkinBase* Summoned = GetSummonedActor(i))
+		{
+			Summoned->AddGrowthXP(Amount);
+		}
+	}
+}
+
 void UPartyComponent::CommandAttack(AActor* Target)
 {
 	for (int32 i = 0; i < Party.Num(); ++i)
@@ -150,6 +161,9 @@ void UPartyComponent::SyncMember(FStoredAetherkin& Member) const
 	{
 		Member.Stats = (*Found)->Stats;
 		Member.BondXP = (*Found)->BondXP;
+		Member.AttackDamage = (*Found)->AttackDamage;
+		Member.GrowthXP = (*Found)->GrowthXP;
+		Member.EvolutionStage = (*Found)->EvolutionStage;
 	}
 }
 

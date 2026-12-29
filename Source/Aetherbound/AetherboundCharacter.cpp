@@ -11,6 +11,7 @@
 #include "Components/InventoryComponent.h"
 #include "Components/PartyComponent.h"
 #include "Components/QuestComponent.h"
+#include "Components/ResonanceComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SkillComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -77,6 +78,11 @@ AAetherboundCharacter::AAetherboundCharacter()
 	CraftingComp = CreateDefaultSubobject<UCraftingComponent>(TEXT("CraftingComp"));
 	BuildComp = CreateDefaultSubobject<UBuildComponent>(TEXT("BuildComp"));
 	QuestComp = CreateDefaultSubobject<UQuestComponent>(TEXT("QuestComp"));
+
+	ResonanceComp = CreateDefaultSubobject<UResonanceComponent>(TEXT("ResonanceComp"));
+	ResonanceComp->Radius = 1500.f;
+	ResonanceComp->BonusPerStrength = 0.12f;
+	ResonanceComp->MaxBonus = 0.5f;
 }
 
 void AAetherboundCharacter::BeginPlay()
@@ -96,6 +102,7 @@ void AAetherboundCharacter::BeginPlay()
 	}
 
 	Super::BeginPlay();
+	GetWorldTimerManager().SetTimer(ResonanceTimer, this, &AAetherboundCharacter::UpdatePlayerResonance, 1.f, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -479,7 +486,7 @@ void AAetherboundCharacter::StartSprint()
 		return;
 	}
 	SurvivalComp->SetSprinting(true);
-	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed * ResonanceComp->GetMultiplier(EAetherAffinity::Air);
 }
 
 void AAetherboundCharacter::StopSprint()
@@ -495,7 +502,7 @@ void AAetherboundCharacter::HandleStaminaDepleted()
 
 float AAetherboundCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
-	const float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	const float ActualDamage = Super::TakeDamage(DamageAmount / ResonanceComp->GetMultiplier(EAetherAffinity::Earth), DamageEvent, EventInstigator, DamageCauser);
 	if (ActualDamage > 0.f)
 	{
 		SurvivalComp->AddHealth(-ActualDamage);
@@ -516,6 +523,24 @@ void AAetherboundCharacter::HandleHealthDepleted()
 
 	ShowMessage(TEXT("You have fallen. Returning to your starting point..."), FLinearColor::Red);
 	GetWorldTimerManager().SetTimer(RespawnTimer, this, &AAetherboundCharacter::Respawn, FMath::Max(RespawnDelay, 0.1f), false);
+}
+
+void AAetherboundCharacter::UpdatePlayerResonance()
+{
+	if (SurvivalComp->IsDead())
+	{
+		return;
+	}
+	const float Light = ResonanceComp->GetStrength(EAetherAffinity::Light);
+	if (Light > 0.f)
+	{
+		SurvivalComp->AddHealth(0.5f * Light);
+	}
+	const float Water = ResonanceComp->GetStrength(EAetherAffinity::Water);
+	if (Water > 0.f && !SurvivalComp->IsSprinting())
+	{
+		SurvivalComp->AddStamina(3.f * Water);
+	}
 }
 
 void AAetherboundCharacter::Respawn()
@@ -603,6 +628,7 @@ void AAetherboundCharacter::HandleAetherkinDefeated(AAetherkinBase* Aetherkin)
 		return;
 	}
 	SkillComp->AddXP(ESkillType::Combat, 10.f + 5.f * Aetherkin->Stats.Level);
+	PartyComp->GrantGrowthXP(20.f + 10.f * Aetherkin->Stats.Level);
 	GiveGatheredItem(TEXT("AetherShard"), 1);
 	QuestComp->NotifyEvent(EQuestObjectiveType::DefeatAetherkin, FName(*AetherAffinity::ToString(Aetherkin->Affinity)), 1);
 }
@@ -688,6 +714,7 @@ bool AAetherboundCharacter::TryCaptureInFront(float CapturePower, float Range)
 	// Taming skill, and a summoned companion that has the affinity advantage, both help.
 	const EAetherAffinity TargetAffinity = IAetherkinInterface::Execute_GetAffinity(Target);
 	float TotalPower = CapturePower + CapturePowerPerTamingLevel * (SkillComp->GetLevel(ESkillType::Taming) - 1);
+	TotalPower *= ResonanceComp->GetMultiplier(EAetherAffinity::Shadow);
 	for (int32 i = 0; i < PartyComp->GetPartySize(); ++i)
 	{
 		const AAetherkinBase* Companion = PartyComp->GetSummonedActor(i);
@@ -706,6 +733,7 @@ bool AAetherboundCharacter::TryCaptureInFront(float CapturePower, float Range)
 	}
 
 	SkillComp->AddXP(ESkillType::Taming, 40.f);
+	PartyComp->GrantGrowthXP(30.f);
 	QuestComp->NotifyEvent(EQuestObjectiveType::CaptureAetherkin, FName(*AetherAffinity::ToString(TargetAffinity)), 1);
 
 	if (AAetherkinBase* Captured = Cast<AAetherkinBase>(Target))

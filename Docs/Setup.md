@@ -35,6 +35,7 @@ No assets are needed: everything shows up as coloured shapes and the HUD is draw
 | Tab / C / B | Inventory / hand crafting / build menu |
 | 1-9, mouse wheel | Pick a menu entry, change page |
 | R / X / right mouse | Rotate piece / demolish (while building) / cancel |
+| T | Repair the structure you aim at |
 | F6 / F7 | Save / load |
 
 Gamepad: sticks, A jump, X capture, Y interact, B cancel, right trigger attack. Menus are keyboard only for now.
@@ -49,6 +50,8 @@ If looking up and down is inverted, tick **Invert Look Y** on the character.
 6. **Build:** press B, pick a piece, place it, rotate it, demolish it.
 7. **Farm:** plant a seed, with and without a Water companion nearby.
 8. **Save and load:** press F6, change something, press F7.
+9. **Raid:** run `AbRaid`. Raiders should attack your structures, and companions should defend them.
+10. **Evolve:** summon a companion, run `AbBond 300`, then `AbGrow 3000`. It should become Greater and grow in size.
 
 ## Debug commands
 | Command | Effect |
@@ -57,6 +60,8 @@ If looking up and down is inverted, tick **Invert Look Y** on the character.
 | `AbDebug` | Skill overlay, plus attack and capture traces |
 | `AbDamageNearest 70`, `AbWeakenNearest` | Damage or weaken the nearest wild Aetherkin |
 | `AbRestoreSurvival` | Refill all stats (also revives) |
+| `AbRaid` | Start a raid now |
+| `AbGrow 500`, `AbBond 100` | Give summoned companions experience / one bond level |
 | `AbGiveItem Wood 10` | Add an item by ID |
 | `AbXP Smithing 500` | Add skill XP |
 

@@ -16,4 +16,15 @@
 
 **Advantage (x1.5 damage, x0.67 the other way):** Water > Fire > Air > Earth > Water. Shadow and Light are strong against each other.
 
+**Weakened** Aetherkin recover to half health after 45 seconds, so don't wait too long.
+
+**Temperament:** Shadow attacks if you come within 700 units. Air and Light run when hurt. The others fight back.
+
+**Growth:** companions that are out share experience from defeats and captures (level cap 30, 40 x level XP each).
+
+| Evolution | Needs | Effect |
+|---|---|---|
+| Greater | Level 8, bond 3 | +40% health and damage, bigger, +25% resonance |
+| Elder | Level 18, bond 6 | The same again |
+
 Companions join when you hit something, and stop once it is Weakened.

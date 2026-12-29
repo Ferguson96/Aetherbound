@@ -4,6 +4,7 @@
 #include "Building/BuildableStructure.h"
 #include "Components/BuildComponent.h"
 #include "Components/InventoryComponent.h"
+#include "Components/PartyComponent.h"
 #include "Components/SkillComponent.h"
 #include "Components/SurvivalComponent.h"
 #include "Creatures/AetherkinBase.h"
@@ -87,6 +88,26 @@ void UAetherboundCheatManager::AbGiveItem(FName ItemID, int32 Quantity)
 		Print(bAdded
 			? FString::Printf(TEXT("Added %d x %s (now %d)."), FMath::Max(Quantity, 1), *ItemID.ToString(), Char->InventoryComp->GetItemCount(ItemID))
 			: FString::Printf(TEXT("Couldn't add %s (inventory full or bad ID)."), *ItemID.ToString()));
+	}
+}
+
+void UAetherboundCheatManager::AbGrow(float Amount)
+{
+	if (AAetherboundCharacter* Char = GetAetherboundCharacter())
+	{
+		Char->PartyComp->GrantGrowthXP(Amount);
+	}
+}
+
+void UAetherboundCheatManager::AbBond(float Amount)
+{
+	AAetherboundCharacter* Char = GetAetherboundCharacter();
+	for (int32 i = 0; Char && i < Char->PartyComp->GetPartySize(); ++i)
+	{
+		if (AAetherkinBase* Companion = Char->PartyComp->GetSummonedActor(i))
+		{
+			Companion->BondXP += Amount;
+		}
 	}
 }
 

@@ -115,6 +115,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat")
 	float AttackCooldown = 1.5f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat")
+	EAetherkinTemperament Temperament = EAetherkinTemperament::FromAffinity;
+
+	/** Temperament with FromAffinity resolved. */
+	EAetherkinTemperament GetTemperament() const;
+
+	/** Seconds until a Weakened Aetherkin that isn't captured recovers half its health and is Wild again. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Capture", meta = (ClampMin = "1.0"))
+	float RecoverTime = 45.f;
+
 	/** Raiders: attack the base and ignore the leash. Set by the raid subsystem. */
 	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Combat")
 	bool bFrenzied = false;
@@ -125,6 +135,17 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Companion")
 	float BondXP = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Companion")
+	float GrowthXP = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Companion")
+	int32 EvolutionStage = 0;
+
+	/** Companion experience: levels up, and evolves once level and bond are high enough. */
+	void AddGrowthXP(float Amount);
+
+	static constexpr int32 MaxLevel = 30;
 
 	/** Seconds a defeated (killed) Aetherkin stays in the world before being removed. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat", meta = (ClampMin = "0.0"))
@@ -152,6 +173,11 @@ protected:
 
 private:
 	void ApplyMovementForState();
+	void TryEvolve();
+	void ApplyStageVisuals();
+	void RecoverFromWeakened();
+
+	FTimerHandle RecoverTimer;
 
 	FGuid StoredId;
 	float LastAttackTime = -1000.f;

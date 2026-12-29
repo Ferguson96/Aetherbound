@@ -28,6 +28,20 @@ enum class EAetherkinState : uint8
 	Active		UMETA(DisplayName = "Active")
 };
 
+/** How a wild Aetherkin reacts to the player. */
+UENUM(BlueprintType)
+enum class EAetherkinTemperament : uint8
+{
+	/** Shadow is Aggressive, Air and Light are Skittish, the rest are Calm. */
+	FromAffinity	UMETA(DisplayName = "From Affinity"),
+	/** Fights back when hurt. */
+	Calm			UMETA(DisplayName = "Calm"),
+	/** Attacks players who come close. */
+	Aggressive		UMETA(DisplayName = "Aggressive"),
+	/** Runs away when hurt. */
+	Skittish		UMETA(DisplayName = "Skittish")
+};
+
 /** Produced when two different affinities resonate at the same place. */
 UENUM(BlueprintType)
 enum class EHybridResonance : uint8
@@ -86,8 +100,19 @@ struct FStoredAetherkin
 	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin")
 	float BondXP = 0.f;
 
+	/** Progress towards the next level. */
+	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin")
+	float GrowthXP = 0.f;
+
+	/** 0 = base form, 1 = Greater, 2 = Elder. */
+	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin")
+	int32 EvolutionStage = 0;
+
+	FString GetFullName() const;
+
 	/** Bond level 1-10; every 100 bond XP is a level. Higher bond means stronger resonance. */
-	int32 GetBondLevel() const { return FMath::Clamp(1 + FMath::FloorToInt32(BondXP / 100.f), 1, 10); }
+	int32 GetBondLevel() const { return BondLevelFromXP(BondXP); }
+	static int32 BondLevelFromXP(float XP) { return FMath::Clamp(1 + FMath::FloorToInt32(XP / 100.f), 1, 10); }
 };
 
 /** Shared affinity rules and lookups. */
@@ -97,6 +122,8 @@ namespace AetherAffinity
 	AETHERBOUND_API float GetDamageMultiplier(EAetherAffinity Attacker, EAetherAffinity Defender);
 	AETHERBOUND_API EHybridResonance GetHybrid(EAetherAffinity A, EAetherAffinity B);
 	AETHERBOUND_API FLinearColor GetColor(EAetherAffinity Affinity);
+	/** "Elder Fire Aetherkin", or the nickname with its stage in front. */
+	AETHERBOUND_API FString MakeName(const FString& Nickname, EAetherAffinity Affinity, int32 EvolutionStage);
 	AETHERBOUND_API FString ToString(EAetherAffinity Affinity);
 	AETHERBOUND_API FString ToString(EHybridResonance Hybrid);
 }

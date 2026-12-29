@@ -18,6 +18,7 @@ class UInteractionComponent;
 class UInventoryComponent;
 class UPartyComponent;
 class UQuestComponent;
+class UResonanceComponent;
 class USkillComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
@@ -153,6 +154,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UQuestComponent> QuestComp;
 
+	/** Companions near the player strengthen them: Fire damage, Earth defence, Air sprint speed, Water stamina, Light healing, Shadow capture power. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UResonanceComponent> ResonanceComp;
+
 	// ---- Tuning -------------------------------------------------------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Capture")
@@ -280,6 +285,7 @@ private:
 	void StartSprint();
 	void StopSprint();
 	void Respawn();
+	void UpdatePlayerResonance();
 
 	UFUNCTION()
 	void HandleStaminaDepleted();
@@ -307,5 +313,6 @@ private:
 	int32 MenuPage = 0;
 	FTransform RespawnTransform;
 	FTimerHandle RespawnTimer;
+	FTimerHandle ResonanceTimer;
 	bool bShowDebugOverlay = false;
 };

@@ -128,7 +128,7 @@ void AAetherboundHUD::DrawSurvival(const AAetherboundCharacter& Player)
 void AAetherboundHUD::DrawParty(const AAetherboundCharacter& Player)
 {
 	const UPartyComponent& PartyComponent = *Player.PartyComp;
-	const float Width = 260.f * UIScale;
+	const float Width = 400.f * UIScale;
 	const float Step = 22.f * UIScale;
 	const float X = Canvas->SizeX - Width - 24.f * UIScale;
 	float Y = Canvas->SizeY - 24.f * UIScale - Step * PartyComponent.GetPartySize();
@@ -140,7 +140,7 @@ void AAetherboundHUD::DrawParty(const AAetherboundCharacter& Player)
 		const FAetherkinStats& Stats = Summoned ? Summoned->Stats : Member.Stats;
 		const TCHAR* Status = !Summoned ? TEXT("resting") : Summoned->bStaying ? TEXT("staying") : TEXT("following");
 		DrawBar(X, Y, Width, Stats.MaxHealth > 0.f ? Stats.CurrentHealth / Stats.MaxHealth : 0.f, AetherAffinity::GetColor(Member.Affinity),
-			FString::Printf(TEXT("%d %s  Bond %d  %s"), i + 1, *Member.Nickname, Member.GetBondLevel(), Status));
+			FString::Printf(TEXT("%d %s Lv %d  Bond %d  %s"), i + 1, *Member.GetFullName(), Stats.Level, Member.GetBondLevel(), Status));
 		Y += Step;
 	}
 }
@@ -171,6 +171,12 @@ void AAetherboundHUD::DrawQuests(const AAetherboundCharacter& Player, const UAet
 
 void AAetherboundHUD::DrawMessages(const AAetherboundCharacter& Player)
 {
+	const FString Aura = Player.ResonanceComp->Describe();
+	if (!Aura.IsEmpty())
+	{
+		DrawLabel(FString::Printf(TEXT("Your resonance: %s"), *Aura), 24.f * UIScale, 24.f * UIScale, FLinearColor(0.4f, 0.9f, 1.f));
+	}
+
 	const float Now = GetWorld()->GetTimeSeconds();
 	float Y = Canvas->SizeY * 0.12f;
 	for (const FPlayerMessage& Message : Player.GetMessages())

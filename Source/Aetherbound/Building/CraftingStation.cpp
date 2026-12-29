@@ -3,6 +3,7 @@
 #include "Components/CraftingComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/ResonanceComponent.h"
+#include "Components/SkillComponent.h"
 #include "Data/AetherboundDataSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
@@ -97,6 +98,10 @@ void ACraftingStation::CompleteJob(FName RecipeID)
 	if (AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
 		Player->CraftingComp->GrantCraftRewards(*Recipe, Output.Quantity);
+		if (GetSpeedMultiplier() > 1.f)
+		{
+			Player->SkillComp->AddXP(ESkillType::Resonance, Recipe->XP * 0.25f);
+		}
 		if (GetDistanceTo(Player) <= AutoDeliverDistance)
 		{
 			DeliverTo(Player);

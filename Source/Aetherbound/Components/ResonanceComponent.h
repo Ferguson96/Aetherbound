@@ -21,7 +21,7 @@ class AETHERBOUND_API UResonanceComponent : public UActorComponent
 public:
 	UResonanceComponent();
 
-	/** 0 when none are near; about 1 per bonded Aetherkin, 10% more per bond level. */
+	/** 0 when none are near; about 1 per summoned Aetherkin; bond level, evolution and the Resonance skill add more. */
 	UFUNCTION(BlueprintPure, Category = "Resonance")
 	float GetStrength(EAetherAffinity Affinity) const;
 

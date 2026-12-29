@@ -3,6 +3,7 @@
 #include "Animation/AnimMontage.h"
 #include "Components/InventoryComponent.h"
 #include "Components/PartyComponent.h"
+#include "Components/ResonanceComponent.h"
 #include "Components/SkillComponent.h"
 #include "Components/SurvivalComponent.h"
 #include "Creatures/AetherkinBase.h"
@@ -25,7 +26,8 @@ float UCombatComponent::GetAttackDamage() const
 	}
 	const FItemRow* Weapon = Player->InventoryComp->GetEquippedToolData();
 	const float WeaponDamage = Weapon ? Weapon->AttackDamage : 0.f;
-	return (BaseDamage + WeaponDamage) * (1.f + DamagePerLevel * (Player->SkillComp->GetLevel(ESkillType::Combat) - 1));
+	return (BaseDamage + WeaponDamage) * (1.f + DamagePerLevel * (Player->SkillComp->GetLevel(ESkillType::Combat) - 1))
+		* Player->ResonanceComp->GetMultiplier(EAetherAffinity::Fire);
 }
 
 bool UCombatComponent::TryAttack()

@@ -11,9 +11,9 @@ Source/Aetherbound/
   AetherkinTypes         Affinities, states, stats, stored Aetherkin, affinity rules
   AI/          AetherkinAIController     Patrol, fight, follow, stay
   Building/    BuildableStructure        Base for anything built; Earth repair and defence
-               CraftingStation, FarmPlot
+               CraftingStation, FarmPlot, StorageChest, GateStructure, BedrollStructure
   Components/  Survival, Inventory, Party, Skill, Combat, Interaction, Crafting, Build, Quest (player)
-               ResonanceComponent        On every structure
+               ResonanceComponent        On every structure and on the player
   Core/        Game mode, player controller, placeholder visuals
   Creatures/   AetherkinBase
   Data/        Row types, built-in content (AetherboundDataSubsystem), project settings
@@ -21,6 +21,7 @@ Source/Aetherbound/
   Interfaces/  AetherkinInterface, InteractableInterface
   Items/       CaptureDevice (older world-actor version; snares are now inventory items)
   Save/        Save data and subsystem
+  Systems/     AetherboundRaidSubsystem
   UI/          AetherboundHUD
   World/       ResourceNode, AetherkinSpawner
 ```
@@ -28,7 +29,7 @@ Source/Aetherbound/
 ## How the systems connect
 - **Data:** everything looks items, recipes, buildables and quests up by ID in `UAetherboundDataSubsystem`. Add built-in content there, or in DataTables.
 - **Aetherkin:** `Wild → Weakened → Captured → Bonded` (data in `UPartyComponent`) `↔ Active` (summoned actor).
-- **Resonance:** `UResonanceComponent` scans once a second for `Active` Aetherkin within 1000 units. Strength is 1 each, plus 10% per bond level. Multiplier is 1 + 0.5 x strength, at most x3.
+- **Resonance:** `UResonanceComponent` scans once a second for `Active` Aetherkin within 1000 units. Strength is 1 each, plus 10% per bond level and 25% per evolution, times 2% per Resonance skill level. Multiplier is 1 + 0.5 x strength, at most x3.
 - **Quests:** systems report to `UQuestComponent::NotifyEvent`. Prerequisites start the next quest automatically.
 - **Rewards:** `GiveGatheredItem`, `GrantCraftRewards` and `HandleAetherkinDefeated` hand out items, XP and quest credit.
 - **UI:** the HUD only reads state. Components also expose events for a future UMG version.
@@ -45,7 +46,8 @@ See [Systems/](Systems/) for the rules and numbers of each system.
 ## Known limitations
 - Single-player only, by decision (2026-12-29); nothing is replicated.
 - One save slot, and a save only loads on the map it was made on. Resource nodes and wild Aetherkin aren't saved, and companions load as resting.
-- Wild Aetherkin don't attack structures, so walls and Earth defence have nothing to defend against yet.
+- Raiders walk to the nearest structure; they have no tactics. A chest destroyed in a raid loses its contents.
+- Raids in progress, open gates and weakened wild Aetherkin aren't saved.
 - Placeholder shapes load from `/Engine/BasicShapes` by path, which may be missing in packaged builds. Real art replaces them.
 - The HUD is functional, not pretty, and menus have no gamepad support.
-- No Aetherkin evolution, and Aetherkin levels don't rise (bond levels do).
+- Evolution changes size and stats only, not the model.
