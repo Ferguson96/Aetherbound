@@ -64,4 +64,4 @@ Enhanced Input. If the character's `DefaultMappingContext` is empty, actions + m
 - No affinity damage advantages, no damage types.
 - Inventory is `FName`-only, no item data. CaptureDevice is a world actor, not an inventory item.
 - No UI beyond the debug overlay. No save system. No respawn.
-- Single-player only; nothing is replicated.
+- Single-player only, by decision (2026-12-29); nothing is replicated.

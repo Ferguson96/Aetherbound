@@ -25,4 +25,4 @@
 9. Aetherkin evolution / growth
 10. Smarter AI: fight back, flee when Weakened, affinity behaviour
 11. Save / load (party, inventory, base)
-12. Multiplayer (if wanted — decide early, as it affects everything above)
+12. Multiplayer — not in the first version (decided 2026-12-29: single-player first). Adding it later means reworking most systems.
