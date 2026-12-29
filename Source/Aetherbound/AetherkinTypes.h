@@ -18,11 +18,11 @@ enum class EAetherAffinity : uint8
 UENUM(BlueprintType)
 enum class EAetherkinState : uint8
 {
-	Wild,
-	Weakened,
-	Captured,
-	Bonded,
-	Active
+	Wild		UMETA(DisplayName = "Wild"),
+	Weakened	UMETA(DisplayName = "Weakened"),
+	Captured	UMETA(DisplayName = "Captured"),
+	Bonded		UMETA(DisplayName = "Bonded"),
+	Active		UMETA(DisplayName = "Active")
 };
 
 USTRUCT(BlueprintType)
@@ -30,15 +30,15 @@ struct FAetherkinStats
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats", meta = (ClampMin = "1.0"))
 	float MaxHealth = 100.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats")
 	float CurrentHealth = 100.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats", meta = (ClampMin = "0.0"))
 	float CaptureResistance = 50.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stats", meta = (ClampMin = "1"))
 	int32 Level = 1;
 };

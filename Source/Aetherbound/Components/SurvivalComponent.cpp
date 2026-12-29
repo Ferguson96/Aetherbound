@@ -1,4 +1,5 @@
 #include "Components/SurvivalComponent.h"
+#include "GameFramework/Actor.h"
 
 USurvivalComponent::USurvivalComponent()
 {
@@ -8,25 +9,58 @@ USurvivalComponent::USurvivalComponent()
 void USurvivalComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	CurrentHunger = MaxHunger;
-	CurrentThirst = MaxThirst;
-	CurrentStamina = MaxStamina;
+	RestoreAll();
 }
 
 void USurvivalComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	if (bIsDead)
+	{
+		return;
+	}
+
 	CurrentHunger = FMath::Clamp(CurrentHunger - HungerDrainRate * DeltaTime, 0.f, MaxHunger);
 	CurrentThirst = FMath::Clamp(CurrentThirst - ThirstDrainRate * DeltaTime, 0.f, MaxThirst);
 
-	if (bIsSprinting)
+	if (bIsSprinting && IsOwnerMoving())
 	{
-		CurrentStamina = FMath::Clamp(CurrentStamina - StaminaDrainRate * DeltaTime, 0.f, MaxStamina);
+		AddStamina(-StaminaDrainRate * DeltaTime);
 	}
-	else
+	else if (!bIsSprinting)
 	{
-		CurrentStamina = FMath::Clamp(CurrentStamina + StaminaRegenRate * DeltaTime, 0.f, MaxStamina);
+		AddStamina(StaminaRegenRate * DeltaTime);
+	}
+
+	float SurvivalDamage = 0.f;
+	if (CurrentHunger <= 0.f)
+	{
+		SurvivalDamage += StarvationDamageRate * DeltaTime;
+	}
+	if (CurrentThirst <= 0.f)
+	{
+		SurvivalDamage += DehydrationDamageRate * DeltaTime;
+	}
+	if (SurvivalDamage > 0.f)
+	{
+		AddHealth(-SurvivalDamage);
+	}
+}
+
+void USurvivalComponent::AddHealth(float Amount)
+{
+	if (bIsDead)
+	{
+		return;
+	}
+
+	CurrentHealth = FMath::Clamp(CurrentHealth + Amount, 0.f, MaxHealth);
+	if (CurrentHealth <= 0.f)
+	{
+		bIsDead = true;
+		bIsSprinting = false;
+		OnHealthDepleted.Broadcast();
 	}
 }
 
@@ -42,10 +76,35 @@ void USurvivalComponent::AddThirst(float Amount)
 
 void USurvivalComponent::AddStamina(float Amount)
 {
+	const bool bHadStamina = CurrentStamina > 0.f;
 	CurrentStamina = FMath::Clamp(CurrentStamina + Amount, 0.f, MaxStamina);
+	if (bHadStamina && CurrentStamina <= 0.f)
+	{
+		OnStaminaDepleted.Broadcast();
+	}
+}
+
+void USurvivalComponent::RestoreAll()
+{
+	bIsDead = false;
+	CurrentHealth = MaxHealth;
+	CurrentHunger = MaxHunger;
+	CurrentThirst = MaxThirst;
+	CurrentStamina = MaxStamina;
 }
 
 bool USurvivalComponent::HasEnoughStamina(float Required) const
 {
 	return CurrentStamina >= Required;
+}
+
+void USurvivalComponent::SetSprinting(bool bNewSprinting)
+{
+	bIsSprinting = bNewSprinting && !bIsDead;
+}
+
+bool USurvivalComponent::IsOwnerMoving() const
+{
+	const AActor* Owner = GetOwner();
+	return Owner && Owner->GetVelocity().SizeSquared2D() > 1.f;
 }

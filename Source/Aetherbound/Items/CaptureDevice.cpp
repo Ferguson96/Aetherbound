@@ -1,6 +1,7 @@
 #include "Items/CaptureDevice.h"
-#include "Interfaces/AetherkinInterface.h"
-#include "Kismet/KismetSystemLibrary.h"
+#include "Aetherbound.h"
+#include "AetherboundCharacter.h"
+#include "Components/StaticMeshComponent.h"
 
 ACaptureDevice::ACaptureDevice()
 {
@@ -10,33 +11,15 @@ ACaptureDevice::ACaptureDevice()
 	RootComponent = MeshComp;
 }
 
-void ACaptureDevice::UseDevice(AActor* User)
+bool ACaptureDevice::UseDevice(AActor* User)
 {
-	if (!User) return;
-
-	FVector Start = User->GetActorLocation() + FVector(0, 0, 50.f);
-	FVector End = Start + (User->GetActorForwardVector() * Range);
-
-	TArray<AActor*> Ignored;
-	Ignored.Add(User);
-	Ignored.Add(this);
-
-	FHitResult Hit;
-	bool bHit = UKismetSystemLibrary::SphereTraceSingle(
-		this,
-		Start,
-		End,
-		90.f,
-		UEngineTypes::ConvertToTraceType(ECC_Pawn),
-		false,
-		Ignored,
-		EDrawDebugTrace::None,
-		Hit,
-		true
-	);
-
-	if (bHit && Hit.GetActor() && Hit.GetActor()->GetClass()->ImplementsInterface(UAetherkinInterface::StaticClass()))
+	AAetherboundCharacter* Character = Cast<AAetherboundCharacter>(User);
+	if (!Character)
 	{
-		IAetherkinInterface::Execute_TryCapture(Hit.GetActor(), User, CapturePowerBonus);
+		UE_LOG(LogAetherbound, Warning, TEXT("CaptureDevice used by %s, which isn't an AetherboundCharacter."), *GetNameSafe(User));
+		return false;
 	}
+
+	// Same capture path as the bare-handed capture, so party/stamina/LOS rules stay in one place.
+	return Character->TryCaptureInFront(Character->BaseCapturePower + CapturePowerBonus, Range);
 }
