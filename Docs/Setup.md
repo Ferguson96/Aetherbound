@@ -14,38 +14,54 @@ If the build fails, copy the **first** errors from the Output window (not the Er
 
 > Recommended: set up [Git LFS](https://git-lfs.com/) for `*.uasset` and `*.umap` before committing editor content.
 
-## Character mesh (optional but recommended)
-The C++ character works without a mesh, but you'll be invisible.
-1. **Content Drawer → Add → Add Feature or Content Pack → Blueprint → Third Person** (gives the Manny mesh + animation).
-2. Create a Blueprint child of `AetherboundCharacter` (e.g. `BP_AetherboundCharacter`), set the Mesh to `SKM_Manny`, Anim Class to `ABP_Manny`, and offset the mesh to Z = -96, Yaw = -90.
-3. Create a Blueprint child of `AetherboundGameMode`, set **Default Pawn Class** to your Blueprint, and pick that game mode in **World Settings** (or Project Settings → Maps & Modes).
+## Fastest way to try everything
+No assets are needed: everything shows up as coloured shapes and the HUD is drawn in code.
 
-## Test level
-1. New Level → Basic. Save as `Content/Maps/L_TestRange`.
-2. Add a **NavMeshBoundsVolume** covering the floor (press `P` to see the green nav area). Aetherkin don't wander without it.
-3. Create a Blueprint child of `AetherkinBase` (e.g. `BP_Aetherkin_Test`), give it any visible mesh, set **Affinity**, and drop a few into the level.
+1. **File > New Level > Basic**, save it as `Content/Maps/L_TestRange`. The Basic floor is small, so select it and set its scale to about 10 x 10.
+2. Check **World Settings > GameMode Override** is empty or `AetherboundGameMode`.
+3. Press **Play**, open the console with the backtick key ( ` ) and run:
+   - `AbTestArea` - resource nodes, a forge, workbench, campfire, farm plot, and one wild Aetherkin of each affinity
+   - `AbStarterKit` - materials, tools and snares
+4. Optional: add a **NavMeshBoundsVolume** over the floor for proper pathfinding. Without one, Aetherkin walk in straight lines.
 
-## Controls (built-in defaults)
-| Action | Keyboard / mouse | Gamepad |
-|---|---|---|
-| Move | WASD | Left stick |
-| Look | Mouse | Right stick |
-| Jump | Space | A / Cross |
-| Sprint | Left Shift (hold) | Left stick click |
-| Capture | F | X / Square |
+## Controls
+| Key | Action |
+|---|---|
+| WASD / mouse / Space / Left Shift | Move / look / jump / sprint |
+| Left mouse | Attack (or place, in build mode) |
+| E | Interact: gather, use a station, farm, tell a companion to stay or follow |
+| F | Capture a Weakened Aetherkin |
+| 1-6 | Summon or recall a party member (when no menu is open) |
+| Tab / C / B | Inventory / hand crafting / build menu |
+| 1-9, mouse wheel | Pick a menu entry, change page |
+| R / X / right mouse | Rotate piece / demolish (while building) / cancel |
+| F6 / F7 | Save / load |
 
-If look up/down feels inverted, tick **Invert Look Y** on the character.
+Gamepad: sticks, A jump, X capture, Y interact, B cancel, right trigger attack. Menus are keyboard only for now.
+If looking up and down is inverted, tick **Invert Look Y** on the character.
 
-## Testing capture (there's no attack yet)
-Open the console with the backtick key ( ` ) in Play-In-Editor:
+## Test checklist
+1. **Gather:** walk to a node and press E. The "First Steps" quest should progress.
+2. **Fight and capture:** press Tab and equip the blade and the snares. Hit the red (Fire) Aetherkin until its bar turns orange, then press F.
+3. **Summon:** press 1. The companion should follow you and join your fights.
+4. **Resonance (the core idea):** use the forge (E) and note the speed. Bring the Fire companion next to it: speed should rise to x1.50 and Ember Alloy should unlock (it also needs Smithing 2).
+5. **Stay:** press E on the companion to station it at the forge, then walk away. The forge keeps its bonus.
+6. **Build:** press B, pick a piece, place it, rotate it, demolish it.
+7. **Farm:** plant a seed, with and without a Water companion nearby.
+8. **Save and load:** press F6, change something, press F7.
 
+## Debug commands
 | Command | Effect |
 |---|---|
-| `AbDebug` | Toggle overlay: survival stats, party, nearest Aetherkin. Also draws capture traces. |
-| `AbDamageNearest 70` | Damage nearest wild Aetherkin (≤ 35% health → Weakened, 0 → defeated) |
-| `AbWeakenNearest` | Force the nearest wild Aetherkin to Weakened |
-| `AbRestoreSurvival` | Refill health/hunger/thirst/stamina |
-| `AbGiveItem Wood 10` | Add items to the inventory |
-| `AbListParty` | Print the party |
+| `AbTestArea`, `AbStarterKit` | See above |
+| `AbDebug` | Skill overlay, plus attack and capture traces |
+| `AbDamageNearest 70`, `AbWeakenNearest` | Damage or weaken the nearest wild Aetherkin |
+| `AbRestoreSurvival` | Refill all stats (also revives) |
+| `AbGiveItem Wood 10` | Add an item by ID |
+| `AbXP Smithing 500` | Add skill XP |
 
-Expected flow: `AbDebug` → walk up to an Aetherkin → `AbWeakenNearest` (it slows and stops wandering) → face it and press **F** until it's captured (35 power vs 50 resistance ≈ 41% per try, 15 stamina each) → it disappears and the overlay shows it in your party.
+## Building a real level
+- Place `ResourceNode` actors and choose a **Node Type**; place `AetherkinSpawner` actors and choose an **Affinity** and level range.
+- Player mesh: add the Third Person content pack, make a Blueprint child of `AetherboundCharacter`, set the mesh and anim class (mesh offset Z = -96, yaw = -90), then make a Blueprint child of `AetherboundGameMode` with it as **Default Pawn Class**.
+- Creature species: make Blueprint children of `AetherkinBase` with their own mesh and stats, and set them on a spawner. If you use a static mesh, turn off **Use Placeholder Mesh**.
+- Your own items, recipes, buildables and quests: make DataTables with the row types `ItemRow`, `RecipeRow`, `BuildableRow`, `QuestRow` and assign them in **Project Settings > Game > Aetherbound**. They add to the built-in content; the same row name replaces it.

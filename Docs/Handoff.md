@@ -2,66 +2,50 @@
 
 _Last updated: 2026-12-29. Keep this file and [CHANGELOG.md](../CHANGELOG.md) current whenever a system is added._
 
-**Status:** Foundation phase. The project builds against UE 5.9 (unverified until first local compile), with movement, survival, capture, party, inventory, a basic creature AI and debug tools.
+**Status:** first pass of every core system is written. It has been checked with a C++ compiler against mock Unreal headers, but **not yet compiled or played in Unreal 5.9**. Expect some build fixes and balancing.
 
 ## Source layout
 ```
 Source/Aetherbound/
-  Aetherbound.h/.cpp          Module + LogAetherbound
-  AetherkinTypes.h            EAetherAffinity, EAetherkinState, FAetherkinStats
-  AetherboundCharacter.h/.cpp Player: camera, Enhanced Input, sprint, capture
-  AI/          AetherkinAIController      Wild patrol
-  Components/  SurvivalComponent          Health, hunger, thirst, stamina
-               InventoryComponent         FName-keyed stacks
-               PartyComponent             Up to 6 bonded Aetherkin
-  Core/        AetherboundGameMode, AetherboundPlayerController
-  Creatures/   AetherkinBase              Creature base: damage, weaken, capture
-  Debug/       AetherboundCheatManager    Ab* console commands
-  Interfaces/  AetherkinInterface         Capture/affinity contract
-  Items/       CaptureDevice              World actor, +25 capture power
-  Systems/     (future large systems: Resonance, Skills, Quests, Save)
+  AetherboundCharacter   Player: owns the components, input, menus, capture
+  AetherkinTypes         Affinities, states, stats, stored Aetherkin, affinity rules
+  AI/          AetherkinAIController     Patrol, fight, follow, stay
+  Building/    BuildableStructure        Base for anything built; Earth repair and defence
+               CraftingStation, FarmPlot
+  Components/  Survival, Inventory, Party, Skill, Combat, Interaction, Crafting, Build, Quest (player)
+               ResonanceComponent        On every structure
+  Core/        Game mode, player controller, placeholder visuals
+  Creatures/   AetherkinBase
+  Data/        Row types, built-in content (AetherboundDataSubsystem), project settings
+  Debug/       Ab* console commands
+  Interfaces/  AetherkinInterface, InteractableInterface
+  Items/       CaptureDevice (older world-actor version; snares are now inventory items)
+  Save/        Save data and subsystem
+  UI/          AetherboundHUD
+  World/       ResourceNode, AetherkinSpawner
 ```
 
-## Systems
+## How the systems connect
+- **Data:** everything looks items, recipes, buildables and quests up by ID in `UAetherboundDataSubsystem`. Add built-in content there, or in DataTables.
+- **Aetherkin:** `Wild → Weakened → Captured → Bonded` (data in `UPartyComponent`) `↔ Active` (summoned actor).
+- **Resonance:** `UResonanceComponent` scans once a second for `Active` Aetherkin within 1000 units. Strength is 1 each, plus 10% per bond level. Multiplier is 1 + 0.5 x strength, at most x3.
+- **Quests:** systems report to `UQuestComponent::NotifyEvent`. Prerequisites start the next quest automatically.
+- **Rewards:** `GiveGatheredItem`, `GrantCraftRewards` and `HandleAetherkinDefeated` hand out items, XP and quest credit.
+- **UI:** the HUD only reads state. Components also expose events for a future UMG version.
 
-### Aetherkin (`AAetherkinBase`, `IAetherkinInterface`)
-- State machine: `Wild → Weakened → Captured → Bonded` (`Active` reserved for summoned companions).
-- Damage via the engine path (`UGameplayStatics::ApplyDamage` → `TakeDamage`). Only Wild/Weakened creatures take damage.
-- At or below `WeakenedHealthThreshold` (0.35) → Weakened, moves at `WeakenedSpeedMultiplier` (0.4). At 0 HP → defeated, removed after `DefeatedLifeSpan`.
-- Capture: only when Weakened. Chance = `Clamp(Power / (Resistance + Power), 0.05, 0.95)`.
-- Events: `OnStateChanged`, `OnHealthChanged`, `OnDefeated`.
-- **Rule:** call interface functions from C++ with `IAetherkinInterface::Execute_X(Obj, ...)`, never `Obj->X()`.
-
-### Capture (`AAetherboundCharacter::TryCaptureInFront`)
-Checks in order: alive → party not full → stamina ≥ cost → sphere trace (pawns) in camera yaw direction → first interface implementer → line of sight → target is Weakened. Then it charges stamina, rolls the capture, adds to party, and hides/disables the world actor. `ACaptureDevice::UseDevice` uses the same path with bonus power.
-
-### AI (`AAetherkinAIController`)
-Records home on possess, wanders to random reachable points within `PatrolRadius` and waits 2–5 s between moves. Listens to `OnStateChanged`: patrols only while Wild. Needs a NavMeshBoundsVolume.
-
-### Survival (`USurvivalComponent`)
-Hunger/thirst drain over time. Health drains when either is empty. Stamina drains while sprinting and moving, and regenerates when not sprinting. `OnStaminaDepleted` stops sprint; `OnHealthDepleted` disables the player (no respawn yet). Percent getters are ready for UI.
-
-### Inventory (`UInventoryComponent`)
-30 slots, stacks of 99, keyed by `FName`. Add/remove are all-or-nothing. `OnInventoryChanged` for UI.
-
-### Party (`UPartyComponent`)
-Max 6 `AAetherkinBase` pointers. Adding sets them Bonded. `OnPartyChanged` for UI.
-
-### Input
-Enhanced Input. If the character's `DefaultMappingContext` is empty, actions + mapping are built in C++ at runtime (see [Setup.md](Setup.md)). To use assets instead, assign the mapping context **and** all five actions in a Blueprint child.
+See [Systems/](Systems/) for the rules and numbers of each system.
 
 ## Conventions
-- Components over monolithic classes; interfaces for creature interactions.
-- Data-driven for content (DataTables / DataAssets) — skills, quests, recipes, items.
-- `UPROPERTY`/`UFUNCTION` with categories everywhere; `TObjectPtr` for object members.
-- No ticking unless needed (character ticks only while the debug overlay is on).
-- `FMath::Clamp` all resource values. Broadcast a delegate when state that UI shows changes.
-- Large new systems go under `Source/Aetherbound/Systems/`.
+- Components over monolithic classes; no ticking unless needed (timers instead).
+- Call interface functions as `IAetherkinInterface::Execute_X(Obj, ...)`, never `Obj->X()`.
+- Don't name locals or parameters after class members (Unreal treats it as an error).
+- Unreal vectors are `double`; cast when mixing with `float` in `FMath` calls.
+- New save data: add a field to `UAetherboundSaveGame`, and bump `CurrentVersion` if old saves can't cope.
 
-## Known limitations / tech debt
-- No player attack yet — use `AbDamageNearest` / `AbWeakenNearest` to test capture.
-- Captured Aetherkin are hidden world actors, not stored data, so they can't be re-summoned and won't survive level changes or saving.
-- No affinity damage advantages, no damage types.
-- Inventory is `FName`-only, no item data. CaptureDevice is a world actor, not an inventory item.
-- No UI beyond the debug overlay. No save system. No respawn.
+## Known limitations
 - Single-player only, by decision (2026-12-29); nothing is replicated.
+- One save slot, and a save only loads on the map it was made on. Resource nodes and wild Aetherkin aren't saved, and companions load as resting.
+- Wild Aetherkin don't attack structures, so walls and Earth defence have nothing to defend against yet.
+- Placeholder shapes load from `/Engine/BasicShapes` by path, which may be missing in packaged builds. Real art replaces them.
+- The HUD is functional, not pretty, and menus have no gamepad support.
+- No Aetherkin evolution, and Aetherkin levels don't rise (bond levels do).

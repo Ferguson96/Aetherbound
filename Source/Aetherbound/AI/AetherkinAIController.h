@@ -5,11 +5,14 @@
 #include "AetherkinTypes.h"
 #include "AetherkinAIController.generated.h"
 
+class AAetherkinBase;
+
 /**
- * Basic wild Aetherkin behaviour: wander between random reachable points around
- * the spot it was possessed at, waiting a random time between moves.
- * Patrol only runs while the pawn is Wild; it stops on any other state and resumes if it returns to Wild.
- * Requires a NavMeshBoundsVolume in the level.
+ * Aetherkin behaviour, re-evaluated every ThinkInterval:
+ *  - Wild: wander around home; fight back when hurt, give up beyond LeashDistance.
+ *  - Weakened: stop.
+ *  - Active (summoned): attack the commanded target, otherwise follow the owner, or hold position if told to stay.
+ * Uses the nav mesh when there is one and falls back to walking straight at the goal.
  */
 UCLASS()
 class AETHERBOUND_API AAetherkinAIController : public AAIController
@@ -19,11 +22,9 @@ class AETHERBOUND_API AAetherkinAIController : public AAIController
 public:
 	AAetherkinAIController();
 
+	/** Start fighting Target. Ignored unless the Aetherkin is Wild or Active. */
 	UFUNCTION(BlueprintCallable, Category = "Aetherkin|AI")
-	void StartPatrol();
-
-	UFUNCTION(BlueprintCallable, Category = "Aetherkin|AI")
-	void StopPatrol();
+	void SetCombatTarget(AActor* NewTarget);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI", meta = (ClampMin = "0.0"))
 	float PatrolRadius = 1200.f;
@@ -34,26 +35,34 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI", meta = (ClampMin = "0.0"))
 	float MaxWaitTime = 5.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI", meta = (ClampMin = "0.0"))
-	float AcceptanceRadius = 50.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI", meta = (ClampMin = "0.05"))
+	float ThinkInterval = 0.25f;
 
-	UFUNCTION(BlueprintPure, Category = "Aetherkin|AI")
-	FVector GetHomeLocation() const { return HomeLocation; }
+	/** Give up a fight this far from home (wild) or from the owner (companion). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI")
+	float LeashDistance = 2500.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI")
+	float FollowDistance = 350.f;
+
+	/** Companions further than this from the owner teleport back. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI")
+	float TeleportDistance = 4000.f;
 
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
-	virtual void OnMoveCompleted(FAIRequestID RequestID, const FPathFollowingResult& Result) override;
-
-	UFUNCTION()
-	void HandlePawnStateChanged(EAetherkinState OldState, EAetherkinState NewState);
 
 private:
-	bool CanPatrol() const;
-	void MoveToNextPatrolPoint();
-	void ScheduleNextMove();
+	void Think();
+	void ThinkCombat(AAetherkinBase& Aetherkin);
+	void ThinkFollow(AAetherkinBase& Aetherkin);
+	void ThinkPatrol();
+	bool IsValidCombatTarget(const AAetherkinBase& Aetherkin) const;
+	void MoveTowards(AActor* Goal, float AcceptanceRadius);
 
+	TWeakObjectPtr<AActor> CombatTarget;
 	FVector HomeLocation = FVector::ZeroVector;
-	FTimerHandle PatrolTimerHandle;
-	bool bPatrolling = false;
+	float NextPatrolTime = 0.f;
+	FTimerHandle ThinkTimer;
 };

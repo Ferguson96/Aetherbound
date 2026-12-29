@@ -4,7 +4,11 @@
 #include "GameFramework/Character.h"
 #include "AetherkinTypes.h"
 #include "Interfaces/AetherkinInterface.h"
+#include "Interfaces/InteractableInterface.h"
 #include "AetherkinBase.generated.h"
+
+class AAetherboundCharacter;
+class UStaticMeshComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAetherkinStateChanged, EAetherkinState, OldState, EAetherkinState, NewState);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAetherkinHealthChanged, float, CurrentHealth, float, MaxHealth);
@@ -13,11 +17,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnAetherkinDefeated, AActor*, Defea
 /**
  * Base class for every elemental spirit-creature.
  *
- * Capture flow: Wild -> (damage below WeakenedHealthThreshold) -> Weakened -> TryCapture -> Captured -> Bonded (party).
+ * Capture flow: Wild -> (damage below WeakenedHealthThreshold) -> Weakened -> TryCapture -> Captured -> Bonded (stored in party) <-> Active (summoned).
  * Damage is applied through the standard engine path (UGameplayStatics::ApplyDamage / TakeDamage).
  */
 UCLASS()
-class AETHERBOUND_API AAetherkinBase : public ACharacter, public IAetherkinInterface
+class AETHERBOUND_API AAetherkinBase : public ACharacter, public IAetherkinInterface, public IInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -30,6 +34,10 @@ public:
 	virtual void SetState_Implementation(EAetherkinState NewState) override;
 	virtual float GetCaptureResistance_Implementation() const override;
 	virtual bool TryCapture_Implementation(AActor* Capturer, float CapturePower) override;
+
+	// IInteractableInterface: the owner can tell a summoned Aetherkin to stay or follow.
+	virtual FText GetInteractionPrompt_Implementation(AAetherboundCharacter* Player) const override;
+	virtual void Interact_Implementation(AAetherboundCharacter* Player) override;
 
 	// AActor
 	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
@@ -51,6 +59,31 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aetherkin")
 	bool IsDefeated() const { return bDefeated; }
 
+	UFUNCTION(BlueprintPure, Category = "Aetherkin")
+	int32 GetBondLevel() const;
+
+	UFUNCTION(BlueprintPure, Category = "Aetherkin")
+	FString GetAetherkinName() const;
+
+	/** Hits Target if it's in range and the attack is off cooldown. Applies affinity advantage. */
+	UFUNCTION(BlueprintCallable, Category = "Aetherkin|Combat")
+	bool PerformAttack(AActor* Target);
+
+	/** Scales health, damage and capture resistance for the given level. Call before BeginPlay (deferred spawn). */
+	void InitWildLevel(int32 NewLevel);
+
+	FStoredAetherkin MakeStoredData() const;
+	/** Sets this up as a summoned companion. Call before BeginPlay (deferred spawn). */
+	void InitFromStoredData(const FStoredAetherkin& Data);
+
+	/** Leave empty to use "<Affinity> Aetherkin". */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin")
+	FString Nickname;
+
+	/** Coloured sphere shown while no skeletal mesh is set. Turn off if your Blueprint adds its own visuals. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin")
+	bool bUsePlaceholderMesh = true;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin")
 	EAetherAffinity Affinity = EAetherAffinity::None;
 
@@ -69,6 +102,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Capture", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float WeakenedSpeedMultiplier = 0.4f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat")
+	float AttackDamage = 8.f;
+
+	/** Measured between capsule edges. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat")
+	float AttackRange = 120.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat")
+	float AttackCooldown = 1.5f;
+
+	/** Companion order: hold position (powering whatever is nearby) instead of following. */
+	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Companion")
+	bool bStaying = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Companion")
+	float BondXP = 0.f;
+
 	/** Seconds a defeated (killed) Aetherkin stays in the world before being removed. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat", meta = (ClampMin = "0.0"))
 	float DefeatedLifeSpan = 5.f;
@@ -85,6 +135,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> PlaceholderMesh;
+
 	void SetHealth(float NewHealth);
 
 	/** Called when health reaches zero. Default: stop moving, notify, and remove after DefeatedLifeSpan. */
@@ -93,6 +146,9 @@ protected:
 private:
 	void ApplyMovementForState();
 
+	FGuid StoredId;
+	float LastAttackTime = -1000.f;
+	bool bRestoredFromStorage = false;
 	float BaseWalkSpeed = 0.f;
 	bool bDefeated = false;
 };

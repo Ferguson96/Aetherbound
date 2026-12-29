@@ -15,7 +15,7 @@ class AETHERBOUND_API UAetherboundCheatManager : public UCheatManager
 	GENERATED_BODY()
 
 public:
-	/** Toggle the on-screen survival / party / nearest-Aetherkin overlay (also draws capture traces). */
+	/** Toggle the skill overlay. Also draws attack and capture traces. */
 	UFUNCTION(Exec)
 	void AbDebug();
 
@@ -34,9 +34,17 @@ public:
 	UFUNCTION(Exec)
 	void AbGiveItem(FName ItemID, int32 Quantity);
 
-	/** Print the party to the screen and log. */
+	/** Materials, tools and snares to try everything without gathering first. */
 	UFUNCTION(Exec)
-	void AbListParty();
+	void AbStarterKit();
+
+	/** Add XP to a skill, e.g. "AbXP Smithing 500". */
+	UFUNCTION(Exec)
+	void AbXP(FName SkillName, float Amount);
+
+	/** Builds a playground around you: resources, a forge, workbench, campfire, farm plot and one Aetherkin per affinity. */
+	UFUNCTION(Exec)
+	void AbTestArea();
 
 private:
 	AAetherboundCharacter* GetAetherboundCharacter() const;

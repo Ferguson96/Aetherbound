@@ -2,25 +2,49 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Data/AetherboundDataTypes.h"
 #include "AetherboundCharacter.generated.h"
 
-class USpringArmComponent;
+class AAetherkinBase;
+class ACraftingStation;
+class UBuildComponent;
 class UCameraComponent;
-class USurvivalComponent;
-class UInventoryComponent;
-class UPartyComponent;
+class UCombatComponent;
+class UCraftingComponent;
 class UInputAction;
 class UInputMappingContext;
-class AAetherkinBase;
+class UInteractionComponent;
+class UInventoryComponent;
+class UPartyComponent;
+class UQuestComponent;
+class USkillComponent;
+class USpringArmComponent;
+class UStaticMeshComponent;
+class USurvivalComponent;
 struct FInputActionValue;
 
+UENUM(BlueprintType)
+enum class EPlayerMenu : uint8
+{
+	None,
+	Inventory,
+	Crafting,
+	Building
+};
+
+/** A short message on the HUD. */
+struct FPlayerMessage
+{
+	FString Text;
+	FLinearColor Color = FLinearColor::White;
+	float ExpireTime = 0.f;
+};
+
 /**
- * Third-person player character.
+ * Third-person player character. Owns the gameplay components and turns input into calls on them.
  *
- * Input: if DefaultMappingContext is left empty, a default keyboard/mouse + gamepad
- * scheme is built in C++ at runtime (WASD, mouse, Space, Left Shift, F), so the
- * game is playable without any input assets. Assign your own Input Actions AND a
- * Mapping Context in a Blueprint child to replace it.
+ * Input: any action left empty gets a built-in one with default keys, so no input assets are needed.
+ * To customise, assign your own actions plus a DefaultMappingContext in a Blueprint child.
  */
 UCLASS()
 class AETHERBOUND_API AAetherboundCharacter : public ACharacter
@@ -30,18 +54,17 @@ class AETHERBOUND_API AAetherboundCharacter : public ACharacter
 public:
 	AAetherboundCharacter();
 
-	virtual void Tick(float DeltaTime) override;
 	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 	// ---- Capture ------------------------------------------------------------
 
-	/** Bare-handed capture attempt using BaseCapturePower and CaptureRange. */
+	/** Capture attempt with the equipped capture device (one is used up), or bare-handed. */
 	UFUNCTION(BlueprintCallable, Category = "Aetherkin|Capture")
 	void AttemptCapture();
 
 	/**
 	 * Sphere-traces where the camera faces for a Weakened Aetherkin and tries to capture it.
-	 * Costs CaptureStaminaCost per attempt. On success the Aetherkin joins the party and its world actor is hidden.
+	 * Costs CaptureStaminaCost per attempt. Taming level and a companion with the advantage add power.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Aetherkin|Capture")
 	bool TryCaptureInFront(float CapturePower, float Range);
@@ -50,10 +73,36 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aetherkin")
 	AAetherkinBase* FindNearestWildAetherkin(float MaxDistance = 5000.f) const;
 
+	/** Kill credit: XP, loot and quest progress. */
+	void HandleAetherkinDefeated(AAetherkinBase* Aetherkin);
+
+	// ---- Player services ----------------------------------------------------
+
+	/** Adds an item with a message and quest credit. False (with a message) if there's no room. */
+	bool GiveGatheredItem(FName ItemID, int32 Quantity);
+
+	/** Shows a message on the HUD for a few seconds. */
+	void ShowMessage(const FString& Message, const FLinearColor& Color = FLinearColor::White);
+	const TArray<FPlayerMessage>& GetMessages() const { return Messages; }
+
+	/** Restores all stats and control at the given place. Also used after death and when loading. */
+	void Revive(const FTransform& Where);
+
+	// ---- Menus --------------------------------------------------------------
+
+	/** Station may be null for hand crafting. */
+	void OpenCraftingMenu(ACraftingStation* Station);
+	void CloseMenus();
+	EPlayerMenu GetOpenMenu() const { return OpenMenu; }
+	int32 GetMenuPage() const { return MenuPage; }
+	ACraftingStation* GetMenuStation() const { return MenuStation.Get(); }
+
+	static constexpr int32 MenuPageSize = 9;
+
 	// ---- Debug --------------------------------------------------------------
 
 	UFUNCTION(BlueprintCallable, Category = "Debug")
-	void SetDebugOverlayEnabled(bool bEnabled);
+	void SetDebugOverlayEnabled(bool bEnabled) { bShowDebugOverlay = bEnabled; }
 
 	UFUNCTION(BlueprintPure, Category = "Debug")
 	bool IsDebugOverlayEnabled() const { return bShowDebugOverlay; }
@@ -66,6 +115,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UCameraComponent> FollowCamera;
 
+	/** Simple body shown while no skeletal mesh is set. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> PlaceholderBody;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USurvivalComponent> SurvivalComp;
 
@@ -75,10 +128,31 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPartyComponent> PartyComp;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USkillComponent> SkillComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCombatComponent> CombatComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UInteractionComponent> InteractionComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCraftingComponent> CraftingComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UBuildComponent> BuildComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UQuestComponent> QuestComp;
+
 	// ---- Tuning -------------------------------------------------------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Capture")
 	float BaseCapturePower = 35.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Capture")
+	float CapturePowerPerTamingLevel = 2.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Capture")
 	float CaptureRange = 600.f;
@@ -99,9 +173,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
 	float MinStaminaToSprint = 5.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Survival")
+	float RespawnDelay = 4.f;
+
 	// ---- Input (optional asset overrides) -----------------------------------
 
-	/** Leave empty to use the built-in default controls. If set, all actions below must be set too. */
+	/** Needed only if you assign your own actions below. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
 
@@ -120,6 +197,45 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> CaptureAction;
 
+	/** Attack, or place the ghost in build mode. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> InventoryAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> CraftAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> BuildAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> RotateAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> DemolishAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> CancelAction;
+
+	/** Axis1D: the value is the slot number, 1-9. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> SlotAction;
+
+	/** Axis1D: positive = previous page. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> PageAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> SaveAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> LoadAction;
+
 	/** Flip this if looking up/down feels inverted. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	bool bInvertLookY = false;
@@ -129,10 +245,30 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void NotifyControllerChanged() override;
 
-	void Move(const FInputActionValue& Value);
-	void Look(const FInputActionValue& Value);
+private:
+	void BuildDefaultInput();
+	void AddMappingContexts();
+
+	void HandleMove(const FInputActionValue& Value);
+	void HandleLook(const FInputActionValue& Value);
+	void HandleSlot(const FInputActionValue& Value);
+	void HandlePage(const FInputActionValue& Value);
+	void HandlePrimary();
+	void HandleInteract();
+	void HandleCancel();
+	void HandleRotate();
+	void HandleDemolish();
+	void HandleSave();
+	void HandleLoad();
+	void ToggleInventoryMenu();
+	void ToggleCraftingMenu();
+	void ToggleBuildMenu();
+	void ToggleMenu(EPlayerMenu Menu);
+	int32 GetMenuEntryCount() const;
+
 	void StartSprint();
 	void StopSprint();
+	void Respawn();
 
 	UFUNCTION()
 	void HandleStaminaDepleted();
@@ -140,13 +276,24 @@ protected:
 	UFUNCTION()
 	void HandleHealthDepleted();
 
-private:
-	void BuildDefaultInputIfNeeded();
-	void AddMappingContextToController();
-	void DrawDebugOverlay() const;
-	void ShowMessage(const FString& Message, const FColor& Color = FColor::White) const;
+	UFUNCTION()
+	void HandleSkillLevelUp(ESkillType Skill, int32 NewLevel);
 
-	bool bIsSprinting = false;
+	UFUNCTION()
+	void HandleQuestStarted(FName QuestID);
+
+	UFUNCTION()
+	void HandleQuestCompleted(FName QuestID);
+
+	/** Holds the built-in keys for every action that wasn't assigned. */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> BuiltInMappingContext;
+
+	TArray<FPlayerMessage> Messages;
+	TWeakObjectPtr<ACraftingStation> MenuStation;
+	EPlayerMenu OpenMenu = EPlayerMenu::None;
+	int32 MenuPage = 0;
+	FTransform RespawnTransform;
+	FTimerHandle RespawnTimer;
 	bool bShowDebugOverlay = false;
-	bool bDefaultInputBuilt = false;
 };

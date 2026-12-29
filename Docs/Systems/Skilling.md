@@ -1,7 +1,16 @@
-# Skilling (design — not started)
+# Skilling
 
-- RuneScape-style skills: Gathering (Woodcutting, Mining, Foraging…), Crafting (Smithing, Cooking…), Combat, Resonance, Taming.
-- A `USkillComponent` (or subsystem) storing XP per skill; levels from a data-driven XP curve.
-- XP sources: gathering, crafting, combat, captures, quests.
-- Multipliers from bonded Aetherkin with a matching affinity (e.g. Fire → Smithing).
-- Level gates for gear, recipes, capture targets and quests.
+Total XP for level L = `40(L-1)^2 + 60(L-1)`, up to level 50.
+
+| Skill | Matching affinity | Earned by |
+|---|---|---|
+| Woodcutting, Mining, Foraging | Air, Earth, Water | Gathering |
+| Farming | Water | Planting and harvesting |
+| Smithing, Cooking | Fire | Forge, campfire |
+| Crafting | Air | Hand and workbench recipes |
+| Building | Earth | Placing structures |
+| Combat | Shadow | Damage and defeats |
+| Taming | Light | Capture attempts |
+| Resonance | Light | Resonance recipes and quests |
+
+Levels gate resources, recipes and buildings. Combat adds 4% damage per level, Taming adds capture power, and gathering skills give 20% more for every 5 levels above what a node needs. The Resonance level has no effect yet.

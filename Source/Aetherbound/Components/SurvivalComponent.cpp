@@ -93,6 +93,15 @@ void USurvivalComponent::RestoreAll()
 	CurrentStamina = MaxStamina;
 }
 
+void USurvivalComponent::RestoreValues(float Health, float Hunger, float Thirst, float Stamina)
+{
+	bIsDead = false;
+	CurrentHealth = FMath::Clamp(Health, 1.f, MaxHealth);
+	CurrentHunger = FMath::Clamp(Hunger, 0.f, MaxHunger);
+	CurrentThirst = FMath::Clamp(Thirst, 0.f, MaxThirst);
+	CurrentStamina = FMath::Clamp(Stamina, 0.f, MaxStamina);
+}
+
 bool USurvivalComponent::HasEnoughStamina(float Required) const
 {
 	return CurrentStamina >= Required;
@@ -105,6 +114,6 @@ void USurvivalComponent::SetSprinting(bool bNewSprinting)
 
 bool USurvivalComponent::IsOwnerMoving() const
 {
-	const AActor* Owner = GetOwner();
-	return Owner && Owner->GetVelocity().SizeSquared2D() > 1.f;
+	const AActor* MyOwner = GetOwner();
+	return MyOwner && MyOwner->GetVelocity().SizeSquared2D() > 1.f;
 }

@@ -37,6 +37,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Survival")
 	void RestoreAll();
 
+	/** Set exact values (loading a save). */
+	void RestoreValues(float Health, float Hunger, float Thirst, float Stamina);
+
 	UFUNCTION(BlueprintPure, Category = "Survival")
 	bool HasEnoughStamina(float Required) const;
 

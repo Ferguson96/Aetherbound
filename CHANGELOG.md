@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-29 — Core gameplay systems
+
+Checked with a C++ compiler against mock Unreal headers only. **Not yet compiled or played in Unreal.**
+
+### Added
+- **Combat:** player melee; affinity advantages between Aetherkin; wild ones fight back; loot and XP.
+- **Items:** item definitions, consumables, equippable tools and capture snares (used up per attempt).
+- **Gathering:** resource nodes for wood, stone, copper, berries, fiber and water. They run out and regrow.
+- **Skills:** 11 skills with levels; matching summoned Aetherkin give bonus XP.
+- **Companions:** captured Aetherkin are stored as data and can be summoned, follow, fight, or stay at a spot. Resting ones heal. Bonds level up.
+- **Living Resonance:** structures react to nearby summoned Aetherkin, including hybrid effects.
+- **Crafting:** hand recipes and station queues; Ember Alloy needs Fire resonance.
+- **Base building:** ghost placement, grid snapping, demolish with half refund, farm plots.
+- **Quests:** data-driven, four starter quests that teach the core loop.
+- **Save/load:** one slot, one map.
+- **HUD:** bars, party, quests, messages and menus, drawn in code. Placeholder shapes for everything.
+- Player respawn, Aetherkin spawner, optional DataTables, more debug commands.
+
+### Changed
+- `PartyComponent` stores `FStoredAetherkin` data instead of hidden actors.
+- Any input action left empty now gets a built-in one, instead of all or nothing.
+- Taming level and an advantaged companion add capture power.
+- `AbListParty` removed (the HUD shows the party).
+
 ## 2026-12-29 — Foundation cleanup
 
 Made the repository an actual buildable UE 5.9 project and fixed the code from the original handoff.

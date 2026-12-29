@@ -1,8 +1,16 @@
 #include "Creatures/AetherkinBase.h"
 #include "Aetherbound.h"
+#include "AetherboundCharacter.h"
 #include "AI/AetherkinAIController.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/PlaceholderVisuals.h"
 #include "Engine/DamageEvents.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/DamageType.h"
+#include "Kismet/GameplayStatics.h"
 
 AAetherkinBase::AAetherkinBase()
 {
@@ -11,12 +19,18 @@ AAetherkinBase::AAetherkinBase()
 	AIControllerClass = AAetherkinAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
+	GetCapsuleComponent()->InitCapsuleSize(45.f, 50.f);
+
+	PlaceholderMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderMesh"));
+	PlaceholderMesh->SetupAttachment(RootComponent);
+	PlaceholderMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
 	bUseControllerRotationYaw = false;
-	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
-		Move->bOrientRotationToMovement = true;
-		Move->RotationRate = FRotator(0.f, 360.f, 0.f);
-		Move->MaxWalkSpeed = 300.f;
+		Movement->bOrientRotationToMovement = true;
+		Movement->RotationRate = FRotator(0.f, 360.f, 0.f);
+		Movement->MaxWalkSpeed = 300.f;
 	}
 }
 
@@ -25,8 +39,98 @@ void AAetherkinBase::BeginPlay()
 	Super::BeginPlay();
 
 	BaseWalkSpeed = GetCharacterMovement() ? GetCharacterMovement()->MaxWalkSpeed : 300.f;
-	Stats.CurrentHealth = Stats.MaxHealth;
+	if (!bRestoredFromStorage)
+	{
+		Stats.CurrentHealth = Stats.MaxHealth;
+	}
 	ApplyMovementForState();
+
+	if (bUsePlaceholderMesh && !GetMesh()->GetSkeletalMeshAsset())
+	{
+		PlaceholderVisuals::Apply(PlaceholderMesh, EPlaceholderShape::Sphere, FVector(90.f), AetherAffinity::GetColor(Affinity));
+	}
+}
+
+int32 AAetherkinBase::GetBondLevel() const
+{
+	FStoredAetherkin Data;
+	Data.BondXP = BondXP;
+	return Data.GetBondLevel();
+}
+
+FString AAetherkinBase::GetAetherkinName() const
+{
+	return Nickname.IsEmpty() ? FString::Printf(TEXT("%s Aetherkin"), *AetherAffinity::ToString(Affinity)) : Nickname;
+}
+
+void AAetherkinBase::InitWildLevel(int32 NewLevel)
+{
+	Stats.Level = FMath::Max(NewLevel, 1);
+	const float Scale = 1.f + 0.12f * (Stats.Level - 1);
+	Stats.MaxHealth *= Scale;
+	Stats.CurrentHealth = Stats.MaxHealth;
+	Stats.CaptureResistance *= Scale;
+	AttackDamage *= Scale;
+}
+
+FStoredAetherkin AAetherkinBase::MakeStoredData() const
+{
+	FStoredAetherkin Data;
+	Data.Id = StoredId.IsValid() ? StoredId : FGuid::NewGuid();
+	Data.SpeciesClass = GetClass();
+	Data.Nickname = GetAetherkinName();
+	Data.Affinity = Affinity;
+	Data.Stats = Stats;
+	Data.AttackDamage = AttackDamage;
+	Data.BondXP = BondXP;
+	return Data;
+}
+
+void AAetherkinBase::InitFromStoredData(const FStoredAetherkin& Data)
+{
+	StoredId = Data.Id;
+	Nickname = Data.Nickname;
+	Affinity = Data.Affinity;
+	Stats = Data.Stats;
+	AttackDamage = Data.AttackDamage;
+	BondXP = Data.BondXP;
+	CurrentState = EAetherkinState::Active;
+	bRestoredFromStorage = true;
+}
+
+FText AAetherkinBase::GetInteractionPrompt_Implementation(AAetherboundCharacter* Player) const
+{
+	if (bDefeated || CurrentState != EAetherkinState::Active || GetOwner() != Player)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(FString::Printf(TEXT("%s: %s"), *GetAetherkinName(), bStaying ? TEXT("Follow me") : TEXT("Stay here")));
+}
+
+void AAetherkinBase::Interact_Implementation(AAetherboundCharacter* Player)
+{
+	if (CurrentState == EAetherkinState::Active && GetOwner() == Player)
+	{
+		bStaying = !bStaying;
+	}
+}
+
+bool AAetherkinBase::PerformAttack(AActor* Target)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (!Target || bDefeated || Now - LastAttackTime < AttackCooldown || GetDistanceTo(Target) - GetSimpleCollisionRadius() - Target->GetSimpleCollisionRadius() > AttackRange)
+	{
+		return false;
+	}
+	LastAttackTime = Now;
+
+	float Damage = AttackDamage;
+	if (const AAetherkinBase* Other = Cast<AAetherkinBase>(Target))
+	{
+		Damage *= AetherAffinity::GetDamageMultiplier(Affinity, Other->Affinity);
+	}
+	UGameplayStatics::ApplyDamage(Target, Damage, GetController(), this, UDamageType::StaticClass());
+	return true;
 }
 
 EAetherAffinity AAetherkinBase::GetAffinity_Implementation() const
@@ -84,8 +188,13 @@ bool AAetherkinBase::TryCapture_Implementation(AActor* Capturer, float CapturePo
 
 float AAetherkinBase::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
-	// Only creatures roaming the world can be hurt for now (bonded/active combat comes later).
-	if (bDefeated || !IsInWild())
+	if (bDefeated || (!IsInWild() && CurrentState != EAetherkinState::Active))
+	{
+		return 0.f;
+	}
+
+	// Companions can't be hurt by their owner or by each other.
+	if (CurrentState == EAetherkinState::Active && DamageCauser && (DamageCauser == GetOwner() || DamageCauser->GetOwner() == GetOwner()))
 	{
 		return 0.f;
 	}
@@ -105,6 +214,11 @@ float AAetherkinBase::TakeDamage(float DamageAmount, FDamageEvent const& DamageE
 	else if (CurrentState == EAetherkinState::Wild && GetHealthPercent() <= WeakenedHealthThreshold)
 	{
 		IAetherkinInterface::Execute_SetState(this, EAetherkinState::Weakened);
+	}
+	else if (AAetherkinAIController* AI = Cast<AAetherkinAIController>(GetController()))
+	{
+		// Fight back. The controller ignores this while Weakened.
+		AI->SetCombatTarget(DamageCauser);
 	}
 
 	return ActualDamage;
@@ -141,14 +255,28 @@ void AAetherkinBase::HandleDefeated(AActor* DefeatedBy)
 {
 	bDefeated = true;
 
-	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
-		Move->StopMovementImmediately();
-		Move->DisableMovement();
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
 	}
 
 	UE_LOG(LogAetherbound, Log, TEXT("%s was defeated by %s"), *GetName(), *GetNameSafe(DefeatedBy));
 	OnDefeated.Broadcast(DefeatedBy);
+
+	// Credit the player for their own kills and their companions' kills.
+	if (IsInWild() && DefeatedBy)
+	{
+		AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(DefeatedBy);
+		if (!Player)
+		{
+			Player = Cast<AAetherboundCharacter>(DefeatedBy->GetOwner());
+		}
+		if (Player)
+		{
+			Player->HandleAetherkinDefeated(this);
+		}
+	}
 
 	DetachFromControllerPendingDestroy();
 	SetLifeSpan(FMath::Max(DefeatedLifeSpan, 0.01f));
@@ -156,8 +284,8 @@ void AAetherkinBase::HandleDefeated(AActor* DefeatedBy)
 
 void AAetherkinBase::ApplyMovementForState()
 {
-	UCharacterMovementComponent* Move = GetCharacterMovement();
-	if (!Move || BaseWalkSpeed <= 0.f)
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (!Movement || BaseWalkSpeed <= 0.f)
 	{
 		return;
 	}
@@ -165,15 +293,18 @@ void AAetherkinBase::ApplyMovementForState()
 	switch (CurrentState)
 	{
 	case EAetherkinState::Weakened:
-		Move->MaxWalkSpeed = BaseWalkSpeed * WeakenedSpeedMultiplier;
+		Movement->MaxWalkSpeed = BaseWalkSpeed * WeakenedSpeedMultiplier;
 		break;
 	case EAetherkinState::Captured:
 	case EAetherkinState::Bonded:
-		Move->StopMovementImmediately();
-		Move->MaxWalkSpeed = BaseWalkSpeed;
+		Movement->StopMovementImmediately();
+		Movement->MaxWalkSpeed = BaseWalkSpeed;
+		break;
+	case EAetherkinState::Active:
+		Movement->MaxWalkSpeed = BaseWalkSpeed * 2.2f; // Keep up with the player.
 		break;
 	default:
-		Move->MaxWalkSpeed = BaseWalkSpeed;
+		Movement->MaxWalkSpeed = BaseWalkSpeed;
 		break;
 	}
 }
