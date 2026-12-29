@@ -39,6 +39,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Building")
 	bool DemolishAimed();
 
+	/** Fully repairs the structure the camera points at. Costs up to half its price, depending on the damage. */
+	UFUNCTION(BlueprintCallable, Category = "Building")
+	bool RepairAimed();
+
 	/** Empty if the player can afford and is skilled enough for it, otherwise the reason. */
 	UFUNCTION(BlueprintPure, Category = "Building")
 	FString GetBlockReason(FName BuildableID) const;
@@ -53,6 +57,7 @@ public:
 	float GridSize = 200.f;
 
 private:
+	ABuildableStructure* GetAimedStructure() const;
 	bool TraceView(FHitResult& OutHit) const;
 	bool IsPlacementValid(const FBuildableRow& Definition, const FHitResult& Hit) const;
 

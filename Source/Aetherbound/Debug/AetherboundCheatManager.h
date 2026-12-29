@@ -34,6 +34,10 @@ public:
 	UFUNCTION(Exec)
 	void AbGiveItem(FName ItemID, int32 Quantity);
 
+	/** Start a raid on whatever has been built. */
+	UFUNCTION(Exec)
+	void AbRaid();
+
 	/** Materials, tools and snares to try everything without gathering first. */
 	UFUNCTION(Exec)
 	void AbStarterKit();

@@ -1,6 +1,7 @@
 #include "UI/AetherboundHUD.h"
 #include "AetherboundCharacter.h"
 #include "Building/CraftingStation.h"
+#include "Building/StorageChest.h"
 #include "Components/BuildComponent.h"
 #include "Components/CombatComponent.h"
 #include "Components/CraftingComponent.h"
@@ -17,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Systems/AetherboundRaidSubsystem.h"
 
 static const FLinearColor HudPanelColor(0.f, 0.f, 0.f, 0.55f);
 static const FLinearColor HudDimColor(0.6f, 0.6f, 0.6f);
@@ -51,6 +53,8 @@ void AAetherboundHUD::DrawHUD()
 	UIScale = FMath::Max(Canvas->SizeY / 1080.f, 0.75f);
 
 	DrawAetherkinLabels(*Player);
+	DrawStructureHealth(*Player);
+	DrawRaid();
 	DrawSurvival(*Player);
 	DrawParty(*Player);
 	DrawQuests(*Player, *Data);
@@ -206,6 +210,33 @@ void AAetherboundHUD::DrawAetherkinLabels(const AAetherboundCharacter& Player)
 	}
 }
 
+void AAetherboundHUD::DrawStructureHealth(const AAetherboundCharacter& Player)
+{
+	for (TActorIterator<ABuildableStructure> It(GetWorld()); It; ++It)
+	{
+		const ABuildableStructure* Structure = *It;
+		if (Structure->CurrentHealth >= Structure->MaxHealth || Player.GetDistanceTo(Structure) > 1500.f)
+		{
+			continue;
+		}
+		const FVector Screen = Project(Structure->GetActorLocation() + FVector(0.f, 0.f, 120.f));
+		if (Screen.Z > 0.f)
+		{
+			const float Width = 150.f * UIScale;
+			DrawBar(Screen.X - Width * 0.5f, Screen.Y, Width, Structure->CurrentHealth / Structure->MaxHealth, FLinearColor(0.45f, 0.45f, 0.5f), TEXT("[T] Repair"));
+		}
+	}
+}
+
+void AAetherboundHUD::DrawRaid()
+{
+	const UAetherboundRaidSubsystem* Raids = GetWorld()->GetSubsystem<UAetherboundRaidSubsystem>();
+	if (Raids && Raids->IsRaidActive())
+	{
+		DrawCentered(FString::Printf(TEXT("RAID - %d left"), Raids->GetRaidersLeft()), Canvas->SizeY * 0.07f, FLinearColor::Red);
+	}
+}
+
 void AAetherboundHUD::DrawMenu(const AAetherboundCharacter& Player, const UAetherboundDataSubsystem& Data)
 {
 	const EPlayerMenu Menu = Player.GetOpenMenu();
@@ -244,6 +275,18 @@ void AAetherboundHUD::DrawMenu(const AAetherboundCharacter& Player, const UAethe
 				Text += FString::Printf(TEXT("  (%s)"), *Reason);
 			}
 			Lines.Add({ Text, Reason.IsEmpty() ? FLinearColor::White : HudDimColor });
+		}
+	}
+	else if (Menu == EPlayerMenu::Storage)
+	{
+		const AStorageChest* Chest = Player.GetMenuChest();
+		Title = TEXT("Storage - number key to take, E to store all resources");
+		if (Chest)
+		{
+			for (const FInventorySlot& Slot : Chest->StorageComp->Slots)
+			{
+				Lines.Add({ FString::Printf(TEXT("%s x%d"), *Data.GetItemName(Slot.ItemID), Slot.Quantity), FLinearColor::White });
+			}
 		}
 	}
 	else

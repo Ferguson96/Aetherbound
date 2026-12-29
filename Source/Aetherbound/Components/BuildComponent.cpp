@@ -213,13 +213,60 @@ ABuildableStructure* UBuildComponent::SpawnStructure(UWorld* World, FName Builda
 	return Structure;
 }
 
+ABuildableStructure* UBuildComponent::GetAimedStructure() const
+{
+	FHitResult Hit;
+	if (!TraceView(Hit) || FVector::Dist(GetOwner()->GetActorLocation(), Hit.ImpactPoint) > BuildRange)
+	{
+		return nullptr;
+	}
+	return Cast<ABuildableStructure>(Hit.GetActor());
+}
+
+bool UBuildComponent::RepairAimed()
+{
+	AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(GetOwner());
+	const UAetherboundDataSubsystem* Data = UAetherboundDataSubsystem::Get(this);
+	ABuildableStructure* Structure = GetAimedStructure();
+	const FBuildableRow* Definition = Data && Structure ? Data->FindBuildable(Structure->BuildableID) : nullptr;
+	if (!Player || !Definition || Structure->CurrentHealth >= Structure->MaxHealth)
+	{
+		return false;
+	}
+
+	const float DamageFraction = 1.f - Structure->CurrentHealth / Structure->MaxHealth;
+	TArray<FItemAmount> Price;
+	for (const FItemAmount& Cost : Definition->Cost)
+	{
+		const int32 Amount = FMath::RoundToInt32(Cost.Quantity * 0.5f * DamageFraction);
+		if (Amount > 0)
+		{
+			Price.Add(FItemAmount(Cost.ItemID, Amount));
+		}
+	}
+	if (!Player->InventoryComp->RemoveItems(Price))
+	{
+		Player->ShowMessage(TEXT("Missing materials to repair."), FLinearColor::Yellow);
+		return false;
+	}
+
+	Structure->RepairFully();
+	Player->ShowMessage(FString::Printf(TEXT("Repaired %s"), *Structure->GetStructureName()), FLinearColor::Green);
+	return true;
+}
+
 bool UBuildComponent::DemolishAimed()
 {
 	AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(GetOwner());
-	FHitResult Hit;
-	ABuildableStructure* Structure = Player && TraceView(Hit) ? Cast<ABuildableStructure>(Hit.GetActor()) : nullptr;
-	if (!Structure || FVector::Dist(Player->GetActorLocation(), Hit.ImpactPoint) > BuildRange)
+	ABuildableStructure* Structure = GetAimedStructure();
+	if (!Player || !Structure)
 	{
+		return false;
+	}
+	FString Reason;
+	if (!Structure->CanDemolish(Reason))
+	{
+		Player->ShowMessage(Reason, FLinearColor::Yellow);
 		return false;
 	}
 

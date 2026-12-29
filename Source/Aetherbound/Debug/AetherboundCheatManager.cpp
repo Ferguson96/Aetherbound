@@ -11,6 +11,7 @@
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Systems/AetherboundRaidSubsystem.h"
 #include "World/AetherkinSpawner.h"
 #include "World/ResourceNode.h"
 
@@ -86,6 +87,16 @@ void UAetherboundCheatManager::AbGiveItem(FName ItemID, int32 Quantity)
 		Print(bAdded
 			? FString::Printf(TEXT("Added %d x %s (now %d)."), FMath::Max(Quantity, 1), *ItemID.ToString(), Char->InventoryComp->GetItemCount(ItemID))
 			: FString::Printf(TEXT("Couldn't add %s (inventory full or bad ID)."), *ItemID.ToString()));
+	}
+}
+
+void UAetherboundCheatManager::AbRaid()
+{
+	const APlayerController* PC = GetOuterAPlayerController();
+	UAetherboundRaidSubsystem* Raids = PC ? PC->GetWorld()->GetSubsystem<UAetherboundRaidSubsystem>() : nullptr;
+	if (!Raids || !Raids->StartRaid())
+	{
+		Print(TEXT("Can't start a raid: build something first, or one is already running."));
 	}
 }
 

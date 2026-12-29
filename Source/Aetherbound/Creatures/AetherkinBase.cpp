@@ -112,13 +112,27 @@ void AAetherkinBase::Interact_Implementation(AAetherboundCharacter* Player)
 	if (CurrentState == EAetherkinState::Active && GetOwner() == Player)
 	{
 		bStaying = !bStaying;
+		if (AAetherkinAIController* AI = Cast<AAetherkinAIController>(GetController()))
+		{
+			AI->SetHomeLocation(GetActorLocation()); // Guard this spot.
+		}
 	}
+}
+
+float AAetherkinBase::GetGapTo(const AActor* Target) const
+{
+	if (Target->IsA<APawn>())
+	{
+		return GetDistanceTo(Target) - GetSimpleCollisionRadius() - Target->GetSimpleCollisionRadius();
+	}
+	const FBox Bounds = Target->GetComponentsBoundingBox();
+	return FMath::Sqrt(static_cast<float>(Bounds.ComputeSquaredDistanceToPoint(GetActorLocation()))) - GetSimpleCollisionRadius();
 }
 
 bool AAetherkinBase::PerformAttack(AActor* Target)
 {
 	const float Now = GetWorld()->GetTimeSeconds();
-	if (!Target || bDefeated || Now - LastAttackTime < AttackCooldown || GetDistanceTo(Target) - GetSimpleCollisionRadius() - Target->GetSimpleCollisionRadius() > AttackRange)
+	if (!Target || bDefeated || Now - LastAttackTime < AttackCooldown || GetGapTo(Target) > AttackRange)
 	{
 		return false;
 	}

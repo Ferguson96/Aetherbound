@@ -26,6 +26,11 @@ public:
 
 	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
+	/** Return false with a reason to stop the player demolishing this. */
+	virtual bool CanDemolish(FString& OutReason) const { return true; }
+
+	void RepairFully() { CurrentHealth = MaxHealth; }
+
 	virtual void WriteSave(FSavedStructure& Data) const;
 	virtual void ReadSave(const FSavedStructure& Data);
 
@@ -56,6 +61,9 @@ protected:
 	virtual void BeginPlay() override;
 
 	const FBuildableRow* GetDefinition() const;
+
+	/** Where the mesh sits normally, relative to the actor. */
+	FVector ClosedMeshLocation = FVector::ZeroVector;
 
 	EAetherAffinity FavouredAffinity = EAetherAffinity::None;
 

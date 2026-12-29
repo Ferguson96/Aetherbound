@@ -2,7 +2,10 @@
 #include "Aetherbound.h"
 #include "Building/BuildableStructure.h"
 #include "Building/CraftingStation.h"
+#include "Building/BedrollStructure.h"
 #include "Building/FarmPlot.h"
+#include "Building/GateStructure.h"
+#include "Building/StorageChest.h"
 #include "Data/AetherboundSettings.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -212,6 +215,19 @@ void UAetherboundDataSubsystem::AddDefaultBuildables()
 		Row.XP = 18.f;
 		Row.FavouredAffinity = EAetherAffinity::Earth;
 	}
+
+	{
+		FBuildableRow& Row = Add(TEXT("WoodGate"), TEXT("Wood Gate"), AGateStructure::StaticClass(), { {TEXT("Wood"), 6}, {TEXT("Fiber"), 2} },
+			FVector(380.f, 20.f, 300.f), EPlaceholderShape::Cube, FLinearColor(0.5f, 0.32f, 0.12f), 200.f);
+		Row.bSnapToGrid = true;
+		Row.FavouredAffinity = EAetherAffinity::Earth;
+	}
+
+	// Furniture
+	Add(TEXT("StorageChest"), TEXT("Storage Chest"), AStorageChest::StaticClass(), { {TEXT("Wood"), 6}, {TEXT("Fiber"), 2} },
+		FVector(120.f, 70.f, 70.f), EPlaceholderShape::Cube, FLinearColor(0.5f, 0.35f, 0.08f), 150.f);
+	Add(TEXT("Bedroll"), TEXT("Bedroll"), ABedrollStructure::StaticClass(), { {TEXT("Fiber"), 8} },
+		FVector(90.f, 200.f, 12.f), EPlaceholderShape::Cube, FLinearColor(0.15f, 0.25f, 0.5f), 60.f);
 
 	// Stations
 	{

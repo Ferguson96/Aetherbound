@@ -1,6 +1,7 @@
 #include "AetherboundCharacter.h"
 #include "Aetherbound.h"
 #include "Building/CraftingStation.h"
+#include "Building/StorageChest.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BuildComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -184,6 +185,7 @@ void AAetherboundCharacter::BuildDefaultInput()
 	MapButton(BuildAction, TEXT("BuiltIn_Build"), EKeys::B, EKeys::Invalid);
 	MapButton(RotateAction, TEXT("BuiltIn_Rotate"), EKeys::R, EKeys::Invalid);
 	MapButton(DemolishAction, TEXT("BuiltIn_Demolish"), EKeys::X, EKeys::Invalid);
+	MapButton(RepairAction, TEXT("BuiltIn_Repair"), EKeys::T, EKeys::Invalid);
 	MapButton(CancelAction, TEXT("BuiltIn_Cancel"), EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Right);
 	MapButton(SaveAction, TEXT("BuiltIn_Save"), EKeys::F6, EKeys::Invalid);
 	MapButton(LoadAction, TEXT("BuiltIn_Load"), EKeys::F7, EKeys::Invalid);
@@ -245,6 +247,7 @@ void AAetherboundCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 	EnhancedInput->BindAction(BuildAction, ETriggerEvent::Started, this, &AAetherboundCharacter::ToggleBuildMenu);
 	EnhancedInput->BindAction(RotateAction, ETriggerEvent::Started, this, &AAetherboundCharacter::HandleRotate);
 	EnhancedInput->BindAction(DemolishAction, ETriggerEvent::Started, this, &AAetherboundCharacter::HandleDemolish);
+	EnhancedInput->BindAction(RepairAction, ETriggerEvent::Started, this, &AAetherboundCharacter::HandleRepair);
 	EnhancedInput->BindAction(CancelAction, ETriggerEvent::Started, this, &AAetherboundCharacter::HandleCancel);
 	EnhancedInput->BindAction(SlotAction, ETriggerEvent::Started, this, &AAetherboundCharacter::HandleSlot);
 	EnhancedInput->BindAction(PageAction, ETriggerEvent::Started, this, &AAetherboundCharacter::HandlePage);
@@ -315,6 +318,11 @@ void AAetherboundCharacter::HandleDemolish()
 	}
 }
 
+void AAetherboundCharacter::HandleRepair()
+{
+	BuildComp->RepairAimed();
+}
+
 void AAetherboundCharacter::HandleSave()
 {
 	UAetherboundSaveSubsystem* SaveSystem = GetGameInstance()->GetSubsystem<UAetherboundSaveSubsystem>();
@@ -349,6 +357,19 @@ void AAetherboundCharacter::HandleSlot(const FInputActionValue& Value)
 		if (Recipes.IsValidIndex(Index))
 		{
 			CraftingComp->StartCraft(Recipes[Index], MenuStation.Get());
+		}
+		break;
+	}
+	case EPlayerMenu::Storage:
+	{
+		AStorageChest* Chest = MenuChest.Get();
+		if (!Chest || GetDistanceTo(Chest) > CraftingComp->MaxStationDistance)
+		{
+			CloseMenus();
+		}
+		else
+		{
+			Chest->TakeSlot(this, Index);
 		}
 		break;
 	}
@@ -391,6 +412,7 @@ int32 AAetherboundCharacter::GetMenuEntryCount() const
 	{
 	case EPlayerMenu::Inventory:	return InventoryComp->Slots.Num();
 	case EPlayerMenu::Crafting:		return CraftingComp->GetRecipesFor(MenuStation.Get()).Num();
+	case EPlayerMenu::Storage:		return MenuChest.IsValid() ? MenuChest->StorageComp->Slots.Num() : 0;
 	case EPlayerMenu::Building:		return Data ? Data->GetBuildables().Num() : 0;
 	default:						return 0;
 	}
@@ -430,10 +452,19 @@ void AAetherboundCharacter::OpenCraftingMenu(ACraftingStation* Station)
 	MenuStation = Station;
 }
 
+void AAetherboundCharacter::OpenStorageMenu(AStorageChest* Chest)
+{
+	CloseMenus();
+	BuildComp->StopPlacing();
+	OpenMenu = EPlayerMenu::Storage;
+	MenuChest = Chest;
+}
+
 void AAetherboundCharacter::CloseMenus()
 {
 	OpenMenu = EPlayerMenu::None;
 	MenuStation.Reset();
+	MenuChest.Reset();
 	MenuPage = 0;
 }
 

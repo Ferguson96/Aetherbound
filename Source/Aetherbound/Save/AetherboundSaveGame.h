@@ -41,6 +41,10 @@ struct FSavedStructure
 	UPROPERTY()
 	TArray<FItemAmount> FinishedItems;
 
+	/** Storage chests */
+	UPROPERTY()
+	TArray<FInventorySlot> StoredItems;
+
 	/** Farm plots: seconds grown, or -1 when nothing is planted. */
 	UPROPERTY()
 	float CropGrowth = -1.f;
@@ -76,6 +80,12 @@ public:
 
 	UPROPERTY()
 	FTransform PlayerTransform;
+
+	UPROPERTY()
+	bool bHasRespawnPoint = false;
+
+	UPROPERTY()
+	FTransform RespawnPoint;
 
 	UPROPERTY()
 	float Health = 100.f;

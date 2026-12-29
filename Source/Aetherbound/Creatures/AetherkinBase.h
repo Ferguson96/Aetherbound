@@ -65,6 +65,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Aetherkin")
 	FString GetAetherkinName() const;
 
+	/** Distance between this creature's edge and Target's edge. Works for long walls too. */
+	float GetGapTo(const AActor* Target) const;
+
 	/** Hits Target if it's in range and the attack is off cooldown. Applies affinity advantage. */
 	UFUNCTION(BlueprintCallable, Category = "Aetherkin|Combat")
 	bool PerformAttack(AActor* Target);
@@ -111,6 +114,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|Combat")
 	float AttackCooldown = 1.5f;
+
+	/** Raiders: attack the base and ignore the leash. Set by the raid subsystem. */
+	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Combat")
+	bool bFrenzied = false;
 
 	/** Companion order: hold position (powering whatever is nearby) instead of following. */
 	UPROPERTY(BlueprintReadOnly, Category = "Aetherkin|Companion")

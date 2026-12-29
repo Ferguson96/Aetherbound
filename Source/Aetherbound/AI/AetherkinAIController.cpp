@@ -1,8 +1,11 @@
 #include "AI/AetherkinAIController.h"
 #include "AetherboundCharacter.h"
+#include "Building/BuildableStructure.h"
 #include "Components/SurvivalComponent.h"
 #include "Creatures/AetherkinBase.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "TimerManager.h"
@@ -74,6 +77,14 @@ void AAetherkinAIController::Think()
 		StopMovement();
 	}
 
+	// Nothing to fight: look for trouble if that's the job.
+	if (AActor* NewTarget = Aetherkin->bFrenzied ? FindRaidTarget(*Aetherkin)
+		: Aetherkin->CurrentState == EAetherkinState::Active ? FindRaiderToFight(*Aetherkin) : nullptr)
+	{
+		SetCombatTarget(NewTarget);
+		return;
+	}
+
 	if (Aetherkin->CurrentState == EAetherkinState::Active)
 	{
 		ThinkFollow(*Aetherkin);
@@ -82,6 +93,61 @@ void AAetherkinAIController::Think()
 	{
 		ThinkPatrol();
 	}
+}
+
+AActor* AAetherkinAIController::FindRaidTarget(const AAetherkinBase& Aetherkin) const
+{
+	const FVector MyLocation = Aetherkin.GetActorLocation();
+	AActor* Best = nullptr;
+	double BestDistSq = FMath::Square(700.0);
+
+	// Defenders nearby come first.
+	for (TActorIterator<AAetherkinBase> It(GetWorld()); It; ++It)
+	{
+		const double DistSq = FVector::DistSquared(MyLocation, It->GetActorLocation());
+		if (It->CurrentState == EAetherkinState::Active && !It->IsDefeated() && DistSq < BestDistSq)
+		{
+			Best = *It;
+			BestDistSq = DistSq;
+		}
+	}
+	AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	if (Player && !Player->SurvivalComp->IsDead() && FVector::DistSquared(MyLocation, Player->GetActorLocation()) < BestDistSq)
+	{
+		Best = Player;
+	}
+	if (Best)
+	{
+		return Best;
+	}
+
+	BestDistSq = TNumericLimits<double>::Max();
+	for (TActorIterator<ABuildableStructure> It(GetWorld()); It; ++It)
+	{
+		const double DistSq = FVector::DistSquared(MyLocation, It->GetActorLocation());
+		if (DistSq < BestDistSq)
+		{
+			Best = *It;
+			BestDistSq = DistSq;
+		}
+	}
+	return Best;
+}
+
+AActor* AAetherkinAIController::FindRaiderToFight(const AAetherkinBase& Aetherkin) const
+{
+	AActor* Best = nullptr;
+	double BestDistSq = FMath::Square(static_cast<double>(DefendRadius));
+	for (TActorIterator<AAetherkinBase> It(GetWorld()); It; ++It)
+	{
+		const double DistSq = FVector::DistSquared(Aetherkin.GetActorLocation(), It->GetActorLocation());
+		if (It->bFrenzied && It->CurrentState == EAetherkinState::Wild && !It->IsDefeated() && DistSq < BestDistSq)
+		{
+			Best = *It;
+			BestDistSq = DistSq;
+		}
+	}
+	return Best;
 }
 
 bool AAetherkinAIController::IsValidCombatTarget(const AAetherkinBase& Aetherkin) const
@@ -108,8 +174,13 @@ bool AAetherkinAIController::IsValidCombatTarget(const AAetherkinBase& Aetherkin
 		}
 	}
 
+	if (Aetherkin.bFrenzied)
+	{
+		return true;
+	}
+
 	const AActor* MyOwner = Aetherkin.GetOwner();
-	const bool bCompanion = Aetherkin.CurrentState == EAetherkinState::Active && MyOwner;
+	const bool bCompanion = Aetherkin.CurrentState == EAetherkinState::Active && MyOwner && !Aetherkin.bStaying;
 	const FVector Anchor = bCompanion ? MyOwner->GetActorLocation() : HomeLocation;
 	return FVector::Dist(Anchor, Aetherkin.GetActorLocation()) <= LeashDistance;
 }
@@ -117,7 +188,7 @@ bool AAetherkinAIController::IsValidCombatTarget(const AAetherkinBase& Aetherkin
 void AAetherkinAIController::ThinkCombat(AAetherkinBase& Aetherkin)
 {
 	AActor* Target = CombatTarget.Get();
-	const float Gap = Aetherkin.GetDistanceTo(Target) - Aetherkin.GetSimpleCollisionRadius() - Target->GetSimpleCollisionRadius();
+	const float Gap = Aetherkin.GetGapTo(Target);
 	if (Gap <= Aetherkin.AttackRange)
 	{
 		if (GetMoveStatus() != EPathFollowingStatus::Idle)
@@ -135,6 +206,14 @@ void AAetherkinAIController::ThinkCombat(AAetherkinBase& Aetherkin)
 void AAetherkinAIController::ThinkFollow(AAetherkinBase& Aetherkin)
 {
 	AActor* MyOwner = Aetherkin.GetOwner();
+	if (Aetherkin.bStaying && FVector::Dist2D(Aetherkin.GetActorLocation(), HomeLocation) > 250.0)
+	{
+		if (GetMoveStatus() == EPathFollowingStatus::Idle)
+		{
+			MoveToLocation(HomeLocation, 80.f, true, false, false); // Back to the post after a fight.
+		}
+		return;
+	}
 	if (!MyOwner || Aetherkin.bStaying)
 	{
 		if (GetMoveStatus() != EPathFollowingStatus::Idle)

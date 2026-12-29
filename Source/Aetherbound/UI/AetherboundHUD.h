@@ -30,6 +30,8 @@ private:
 	void DrawQuests(const AAetherboundCharacter& Player, const UAetherboundDataSubsystem& Data);
 	void DrawMessages(const AAetherboundCharacter& Player);
 	void DrawAetherkinLabels(const AAetherboundCharacter& Player);
+	void DrawStructureHealth(const AAetherboundCharacter& Player);
+	void DrawRaid();
 	void DrawMenu(const AAetherboundCharacter& Player, const UAetherboundDataSubsystem& Data);
 	void DrawDebug(const AAetherboundCharacter& Player);
 

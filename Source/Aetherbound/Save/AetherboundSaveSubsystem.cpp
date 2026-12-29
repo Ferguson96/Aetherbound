@@ -12,6 +12,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Save/AetherboundSaveGame.h"
+#include "Systems/AetherboundRaidSubsystem.h"
 
 static const TCHAR* AetherSaveSlot = TEXT("Aetherbound");
 
@@ -36,6 +37,9 @@ bool UAetherboundSaveSubsystem::SaveGame(AAetherboundCharacter* Player)
 	Save->SaveVersion = UAetherboundSaveGame::CurrentVersion;
 	Save->MapName = UGameplayStatics::GetCurrentLevelName(Player);
 	Save->PlayerTransform = Player->GetActorTransform();
+
+	Save->bHasRespawnPoint = true;
+	Save->RespawnPoint = Player->GetRespawnPoint();
 
 	Save->Health = Player->SurvivalComp->CurrentHealth;
 	Save->Hunger = Player->SurvivalComp->CurrentHunger;
@@ -78,6 +82,14 @@ bool UAetherboundSaveSubsystem::LoadGame(AAetherboundCharacter* Player)
 	Player->CloseMenus();
 	Player->BuildComp->StopPlacing();
 	Player->QuestComp->Reset();
+	if (UAetherboundRaidSubsystem* Raids = Player->GetWorld()->GetSubsystem<UAetherboundRaidSubsystem>())
+	{
+		Raids->CancelRaid();
+	}
+	if (Save->bHasRespawnPoint)
+	{
+		Player->SetRespawnPoint(Save->RespawnPoint);
+	}
 	Player->PartyComp->RestoreParty(Save->Party);
 
 	// Replace the structures. Collect first: destroying while iterating is asking for trouble.

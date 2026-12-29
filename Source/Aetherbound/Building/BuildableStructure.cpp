@@ -55,6 +55,7 @@ void ABuildableStructure::BeginPlay()
 			PlaceholderVisuals::Apply(StructureMesh, Definition->PlaceholderShape, Definition->Size, Definition->PlaceholderColor);
 			StructureMesh->SetRelativeLocation(FVector(0.f, 0.f, Definition->Size.Z * 0.5f));
 		}
+		ClosedMeshLocation = StructureMesh->GetRelativeLocation();
 	}
 
 	Super::BeginPlay();
@@ -66,9 +67,10 @@ void ABuildableStructure::BeginPlay()
 void ABuildableStructure::PassiveRepair()
 {
 	const float Earth = ResonanceComp->GetStrength(EAetherAffinity::Earth);
-	if (Earth > 0.f)
+	const bool bTwilight = ResonanceComp->HasHybrid(EHybridResonance::Twilight);
+	if (Earth > 0.f || bTwilight)
 	{
-		CurrentHealth = FMath::Min(CurrentHealth + EarthRepairRate * Earth, MaxHealth);
+		CurrentHealth = FMath::Min(CurrentHealth + EarthRepairRate * (Earth + (bTwilight ? 1.f : 0.f)), MaxHealth);
 	}
 }
 
@@ -91,13 +93,21 @@ void ABuildableStructure::HandleResonanceActivated(EAetherAffinity Affinity)
 
 float ABuildableStructure::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
-	const float Reduced = DamageAmount / ResonanceComp->GetMultiplier(EAetherAffinity::Earth);
+	float Reduced = DamageAmount / ResonanceComp->GetMultiplier(EAetherAffinity::Earth);
+	if (ResonanceComp->HasHybrid(EHybridResonance::Twilight))
+	{
+		Reduced *= 0.5f; // Twilight ward
+	}
 	const float ActualDamage = Super::TakeDamage(Reduced, DamageEvent, EventInstigator, DamageCauser);
 	if (ActualDamage > 0.f)
 	{
 		CurrentHealth = FMath::Max(CurrentHealth - ActualDamage, 0.f);
 		if (CurrentHealth <= 0.f)
 		{
+			if (AAetherboundCharacter* Player = Cast<AAetherboundCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+			{
+				Player->ShowMessage(FString::Printf(TEXT("%s was destroyed!"), *GetStructureName()), FLinearColor::Red);
+			}
 			Destroy();
 		}
 	}

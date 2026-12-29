@@ -10,8 +10,9 @@ class AAetherkinBase;
 /**
  * Aetherkin behaviour, re-evaluated every ThinkInterval:
  *  - Wild: wander around home; fight back when hurt, give up beyond LeashDistance.
+ *  - Frenzied (raids): go for the player or companions when close, otherwise the nearest structure.
  *  - Weakened: stop.
- *  - Active (summoned): attack the commanded target, otherwise follow the owner, or hold position if told to stay.
+ *  - Active (summoned): attack the commanded target, otherwise follow the owner, or guard a spot if told to stay. Attack raiders on sight.
  * Uses the nav mesh when there is one and falls back to walking straight at the goal.
  */
 UCLASS()
@@ -25,6 +26,12 @@ public:
 	/** Start fighting Target. Ignored unless the Aetherkin is Wild or Active. */
 	UFUNCTION(BlueprintCallable, Category = "Aetherkin|AI")
 	void SetCombatTarget(AActor* NewTarget);
+
+	void SetHomeLocation(const FVector& NewHome) { HomeLocation = NewHome; }
+
+	/** Companions attack frenzied raiders that come this close, even while staying. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI")
+	float DefendRadius = 1200.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Aetherkin|AI", meta = (ClampMin = "0.0"))
 	float PatrolRadius = 1200.f;
@@ -58,6 +65,8 @@ private:
 	void ThinkCombat(AAetherkinBase& Aetherkin);
 	void ThinkFollow(AAetherkinBase& Aetherkin);
 	void ThinkPatrol();
+	AActor* FindRaidTarget(const AAetherkinBase& Aetherkin) const;
+	AActor* FindRaiderToFight(const AAetherkinBase& Aetherkin) const;
 	bool IsValidCombatTarget(const AAetherkinBase& Aetherkin) const;
 	void MoveTowards(AActor* Goal, float AcceptanceRadius);
 

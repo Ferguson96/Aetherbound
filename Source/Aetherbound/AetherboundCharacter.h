@@ -7,6 +7,7 @@
 
 class AAetherkinBase;
 class ACraftingStation;
+class AStorageChest;
 class UBuildComponent;
 class UCameraComponent;
 class UCombatComponent;
@@ -29,7 +30,8 @@ enum class EPlayerMenu : uint8
 	None,
 	Inventory,
 	Crafting,
-	Building
+	Building,
+	Storage
 };
 
 /** A short message on the HUD. */
@@ -88,14 +90,19 @@ public:
 	/** Restores all stats and control at the given place. Also used after death and when loading. */
 	void Revive(const FTransform& Where);
 
+	void SetRespawnPoint(const FTransform& Where) { RespawnTransform = Where; }
+	const FTransform& GetRespawnPoint() const { return RespawnTransform; }
+
 	// ---- Menus --------------------------------------------------------------
 
 	/** Station may be null for hand crafting. */
 	void OpenCraftingMenu(ACraftingStation* Station);
+	void OpenStorageMenu(AStorageChest* Chest);
 	void CloseMenus();
 	EPlayerMenu GetOpenMenu() const { return OpenMenu; }
 	int32 GetMenuPage() const { return MenuPage; }
 	ACraftingStation* GetMenuStation() const { return MenuStation.Get(); }
+	AStorageChest* GetMenuChest() const { return MenuChest.Get(); }
 
 	static constexpr int32 MenuPageSize = 9;
 
@@ -220,6 +227,9 @@ public:
 	TObjectPtr<UInputAction> DemolishAction;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> RepairAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> CancelAction;
 
 	/** Axis1D: the value is the slot number, 1-9. */
@@ -258,6 +268,7 @@ private:
 	void HandleCancel();
 	void HandleRotate();
 	void HandleDemolish();
+	void HandleRepair();
 	void HandleSave();
 	void HandleLoad();
 	void ToggleInventoryMenu();
@@ -291,6 +302,7 @@ private:
 
 	TArray<FPlayerMessage> Messages;
 	TWeakObjectPtr<ACraftingStation> MenuStation;
+	TWeakObjectPtr<AStorageChest> MenuChest;
 	EPlayerMenu OpenMenu = EPlayerMenu::None;
 	int32 MenuPage = 0;
 	FTransform RespawnTransform;
